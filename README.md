@@ -35,10 +35,6 @@ Vanilla arayüz estetiğini bozmadan karakterini 2048x2048'e kadar HD skinler ve
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/02-capes-3d-showcase.png" width="260" /> | <img src="docs/screenshots/03-f5-nametag-badge.png" width="260" /> | <img src="docs/screenshots/04-chat-player-heads.png" width="260" /> |
  
-<div align="center">
-  <img src="docs/screenshots/05-multiplayer-r2-sync.png" alt="Eşitleme ayarları" width="560" />
-</div>
- 
 </details>
  
 ## Kurulum
