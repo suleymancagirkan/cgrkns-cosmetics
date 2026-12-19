@@ -11,6 +11,10 @@ repositories {
 	// for more information about repositories.
 }
 
+base {
+	archivesName = project.archives_base_name
+}
+
 loom {
 	splitEnvironmentSourceSets()
 

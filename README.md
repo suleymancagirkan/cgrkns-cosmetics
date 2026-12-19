@@ -100,7 +100,7 @@
 - **Java:** `Java 25 LTS`
 
 ### Oyuncular İçin Kurulum
-1. `build/libs/cgrknshdskins-1.0.0.jar` (veya Modrinth/CurseForge sayfasından indirdiğin `.jar`) dosyasını `Fabric API` ile birlikte `.minecraft/mods` (ya da Modrinth / Prism / CurseForge profilinin `mods`) klasörüne kopyala.
+1. `build/libs/cgrknscosmetics-1.0.0.jar` (veya Modrinth/CurseForge sayfasından indirdiğin `.jar`) dosyasını `Fabric API` ile birlikte `.minecraft/mods` (ya da Modrinth / Prism / CurseForge profilinin `mods`) klasörüne kopyala.
 2. Oyuna girip bir dünyaya veya sunucuya bağlandığında klavyeden **`K`** tuşuna bas *(Ayarlar → Kontroller → Tuş Atamaları → `Cgrkn's Cosmetics` altından değiştirilebilir)*.
 3. **Skin Eklemek İçin:** `Skinler` sekmesinde **PNG İçe Aktar** butonuna tıkla ya da kare `.png` dosyanı doğrudan menünün üzerine sürükleyip bırak, kol tipini (**Klasik** / **İnce**) seç ve **Uygula**'ya bas.
 4. **Pelerin Seçmek İçin:** `Pelerinler` sekmesinden 36 resmi pelerinden birine veya yüklediğin özel HD pelerine tıklayıp **Pelerini Tak** butonuna bas.
@@ -139,7 +139,7 @@ Yayınlandıktan sonra verilen `https://cgrkns-cosmetics-sync.<hesap>.workers.de
 JDK 25 kurulu ortamda projeyi derlemek veya geliştirici istemcisini başlatmak için:
 
 ```bash
-# Mod JAR dosyasını derle (çıktı: build/libs/cgrknshdskins-1.0.0.jar)
+# Mod JAR dosyasını derle (çıktı: build/libs/cgrknscosmetics-1.0.0.jar)
 ./gradlew build
 
 # Geliştirici Minecraft istemcisini başlat
