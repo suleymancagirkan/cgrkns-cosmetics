@@ -2,30 +2,25 @@
 	"schemaVersion": 1,
 	"id": "cgrknshdskins",
 	"version": "${version}",
-	"name": "Cgrkn's Hd Skins",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"name": "Cgrkn's HD Skins",
+	"description": "Client-side HD Skin (up to 2048x2048) & vanilla-styled player customization mod.",
 	"authors": [
-		"Me!"
+		"Suleyman"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://fabricmc.net/"
 	},
 	"license": "Apache-2.0",
 	"icon": "assets/cgrknshdskins/icon.png",
-	"environment": "*",
+	"environment": "client",
 	"entrypoints": {
-		"main": [
-			"dev.suleyman.cgrknshdskins.CgrknSHdSkins"
-		],
 		"client": [
 			"dev.suleyman.cgrknshdskins.client.CgrknSHdSkinsClient"
 		]
 	},
 	"mixins": [
-		"cgrknshdskins.mixins.json",
 		{
-			"config": "cgrknshdskins.client.mixins.json",
+			"config": "cgrknshdskins.mixins.json",
 			"environment": "client"
 		}
 	],

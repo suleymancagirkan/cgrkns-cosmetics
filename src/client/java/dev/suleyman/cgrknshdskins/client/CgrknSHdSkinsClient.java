@@ -1,10 +1,22 @@
 package dev.suleyman.cgrknshdskins.client;
 
+import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
+import dev.suleyman.cgrknshdskins.client.keybind.ModKeybindings;
+import dev.suleyman.cgrknshdskins.config.ConfigManager;
+import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import net.fabricmc.api.ClientModInitializer;
 
-public class CgrknSHdSkinsClient implements ClientModInitializer {
+public final class CgrknSHdSkinsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
-		// This entrypoint is suitable for setting up client-specific logic, such as rendering.
+		ConfigManager.getInstance().initialize();
+		HdSkinManager.getInstance().initialize();
+		ModKeybindings.register();
+
+		CgrknSHdSkins.LOGGER.info(
+				"Initialized {} (Client) — skins directory: {}",
+				CgrknSHdSkins.MOD_NAME,
+				ConfigManager.getInstance().getSkinsDir()
+		);
 	}
 }
