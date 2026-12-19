@@ -107,6 +107,7 @@ public final class CapeManager {
 	}
 
 	public synchronized void refreshCapes() {
+		this.failedDownloads.clear();
 		ConfigManager cfgManager = ConfigManager.getInstance();
 		cfgManager.ensureDirectoriesExist();
 		Path cacheDir = cfgManager.getCapesCacheDir();
@@ -408,13 +409,13 @@ public final class CapeManager {
 					bytes = in.readAllBytes();
 				}
 
-				Path tmp = entry.localFile().resolveSibling(entry.localFile().getFileName().toString() + ".tmp");
-				Files.write(tmp, bytes);
-				CapeTextureProcessor.CapeHeaderResult check = CapeTextureProcessor.validateCapePngFile(tmp);
+				CapeTextureProcessor.CapeHeaderResult check = CapeTextureProcessor.validateCapePngBytes(bytes);
 				if (!check.valid()) {
-					Files.deleteIfExists(tmp);
 					throw new IOException(check.errorMessage());
 				}
+
+				Path tmp = entry.localFile().resolveSibling("~" + entry.localFile().getFileName().toString());
+				Files.write(tmp, bytes);
 				Files.move(tmp, entry.localFile(), StandardCopyOption.REPLACE_EXISTING);
 
 				Minecraft mc = Minecraft.getInstance();

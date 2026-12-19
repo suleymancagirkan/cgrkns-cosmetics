@@ -45,6 +45,16 @@ public final class CapeTextureProcessor implements AutoCloseable {
 		}
 	}
 
+	public static CapeHeaderResult validateCapePngBytes(byte[] bytes) {
+		if (bytes == null || bytes.length < 24) {
+			return CapeHeaderResult.fail("Cape data is too small to be a valid PNG.");
+		}
+		if (bytes.length > SkinValidator.MAX_PNG_BYTES) {
+			return CapeHeaderResult.fail("Cape PNG is too large (max 16 MB).");
+		}
+		return parseAndValidatePngHeader(bytes);
+	}
+
 	public static CapeHeaderResult validateCapePngFile(Path file) {
 		if (file == null || !Files.isRegularFile(file)) {
 			return CapeHeaderResult.fail("Selected cape file does not exist.");
@@ -75,30 +85,34 @@ public final class CapeTextureProcessor implements AutoCloseable {
 				}
 			}
 
-			for (int i = 0; i < PNG_SIGNATURE.length; i++) {
-				if (header[i] != PNG_SIGNATURE[i]) {
-					return CapeHeaderResult.fail("File is not a valid PNG image.");
-				}
-			}
-			if (header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R') {
-				return CapeHeaderResult.fail("Malformed PNG header (missing IHDR).");
-			}
-
-			ByteBuffer buf = ByteBuffer.wrap(header, 16, 8).order(ByteOrder.BIG_ENDIAN);
-			int w = buf.getInt();
-			int h = buf.getInt();
-
-			if (w < 22 || h < 17) {
-				return CapeHeaderResult.fail("Cape texture is too small (" + w + "x" + h + ", min 22x17 or 64x32).");
-			}
-			if (w > MAX_CAPE_WIDTH || h > MAX_CAPE_HEIGHT) {
-				return CapeHeaderResult.fail("Cape exceeds max HD resolution (" + w + "x" + h + ", max 2048x1024).");
-			}
-
-			return CapeHeaderResult.ok(w, h);
+			return parseAndValidatePngHeader(header);
 		} catch (IOException e) {
 			return CapeHeaderResult.fail("Failed to read cape PNG: " + e.getMessage());
 		}
+	}
+
+	private static CapeHeaderResult parseAndValidatePngHeader(byte[] header) {
+		for (int i = 0; i < PNG_SIGNATURE.length; i++) {
+			if (header[i] != PNG_SIGNATURE[i]) {
+				return CapeHeaderResult.fail("File is not a valid PNG image.");
+			}
+		}
+		if (header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R') {
+			return CapeHeaderResult.fail("Malformed PNG header (missing IHDR).");
+		}
+
+		ByteBuffer buf = ByteBuffer.wrap(header, 16, 8).order(ByteOrder.BIG_ENDIAN);
+		int w = buf.getInt();
+		int h = buf.getInt();
+
+		if (w < 22 || h < 17) {
+			return CapeHeaderResult.fail("Cape texture is too small (" + w + "x" + h + ", min 22x17 or 64x32).");
+		}
+		if (w > MAX_CAPE_WIDTH || h > MAX_CAPE_HEIGHT) {
+			return CapeHeaderResult.fail("Cape exceeds max HD resolution (" + w + "x" + h + ", max 2048x1024).");
+		}
+
+		return CapeHeaderResult.ok(w, h);
 	}
 
 	public ClientAsset.Texture uploadCapeTexture(Identifier textureId, Path pngFile) throws IOException {
