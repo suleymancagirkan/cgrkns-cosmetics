@@ -13,6 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 
 public final class ConfigManager {
 	private static final ConfigManager INSTANCE = new ConfigManager();
@@ -22,14 +24,21 @@ public final class ConfigManager {
 	private final Path skinsDir;
 	private final Path customCapesDir;
 	private final Path capesCacheDir;
+	private final Path syncSkinsCacheDir;
+	private final Path syncCapesCacheDir;
+	private final Path syncTokenFile;
 	private final Path configFile;
 	private ModConfig config = new ModConfig();
+	private String cachedWriteToken;
 
 	private ConfigManager() {
 		this.modConfigDir = FabricLoader.getInstance().getConfigDir().resolve(CgrknSHdSkins.MOD_ID);
 		this.skinsDir = this.modConfigDir.resolve("skins");
 		this.customCapesDir = this.modConfigDir.resolve("capes").resolve("custom");
 		this.capesCacheDir = this.modConfigDir.resolve("capes").resolve("cache");
+		this.syncSkinsCacheDir = this.modConfigDir.resolve("sync_cache").resolve("skins");
+		this.syncCapesCacheDir = this.modConfigDir.resolve("sync_cache").resolve("capes");
+		this.syncTokenFile = this.modConfigDir.resolve("sync_token.key");
 		this.configFile = this.modConfigDir.resolve("config.json");
 	}
 
@@ -48,6 +57,8 @@ public final class ConfigManager {
 			Files.createDirectories(this.skinsDir);
 			Files.createDirectories(this.customCapesDir);
 			Files.createDirectories(this.capesCacheDir);
+			Files.createDirectories(this.syncSkinsCacheDir);
+			Files.createDirectories(this.syncCapesCacheDir);
 		} catch (IOException e) {
 			CgrknSHdSkins.LOGGER.error("Failed to create config/skins/capes directories at {}", this.modConfigDir, e);
 		}
@@ -109,6 +120,42 @@ public final class ConfigManager {
 
 	public Path getCapesCacheDir() {
 		return this.capesCacheDir;
+	}
+
+	public Path getSyncSkinsCacheDir() {
+		return this.syncSkinsCacheDir;
+	}
+
+	public Path getSyncCapesCacheDir() {
+		return this.syncCapesCacheDir;
+	}
+
+	public synchronized String getOrCreateSyncWriteToken() {
+		if (this.cachedWriteToken != null && !this.cachedWriteToken.isBlank()) {
+			return this.cachedWriteToken;
+		}
+		ensureDirectoriesExist();
+		try {
+			if (Files.isRegularFile(this.syncTokenFile)) {
+				String existing = Files.readString(this.syncTokenFile, StandardCharsets.UTF_8).trim();
+				if (existing.length() >= 32) {
+					this.cachedWriteToken = existing;
+					return existing;
+				}
+			}
+			byte[] randomBytes = new byte[32];
+			new SecureRandom().nextBytes(randomBytes);
+			String generated = HexFormat.of().formatHex(randomBytes);
+			Files.writeString(this.syncTokenFile, generated, StandardCharsets.UTF_8);
+			this.cachedWriteToken = generated;
+			return generated;
+		} catch (IOException e) {
+			CgrknSHdSkins.LOGGER.warn("Failed to persist sync token, using session token", e);
+			byte[] fallback = new byte[32];
+			new SecureRandom().nextBytes(fallback);
+			this.cachedWriteToken = HexFormat.of().formatHex(fallback);
+			return this.cachedWriteToken;
+		}
 	}
 
 	public Path getConfigFile() {

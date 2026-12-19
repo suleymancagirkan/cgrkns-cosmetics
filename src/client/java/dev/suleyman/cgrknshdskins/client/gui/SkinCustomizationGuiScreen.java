@@ -9,6 +9,7 @@ import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.skin.SkinEntry;
 import dev.suleyman.cgrknshdskins.skin.SkinFileImporter;
+import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -126,14 +127,14 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		this.rightPanelY = contentTop + TAB_HEIGHT + 2;
 		this.rightPanelHeight = contentHeight - TAB_HEIGHT - 2;
 
-		// Top Bar Left: Chat Heads ON/OFF quick toggle (centered vertically alongside the top-center title banner)
-		int chatBtnWidth = 98;
+		// Top Bar Left: Settings & Cloudflare R2 Multiplayer Sync button
+		int chatBtnWidth = 104;
 		this.chatHeadsToggleButton = addRenderableWidget(Button.builder(
-						getChatHeadsButtonLabel(),
-						btn -> toggleChatHeads()
+						Component.translatable("gui.cgrknshdskins.button.settings_sync"),
+						btn -> this.minecraft.gui.setScreen(new CloudSyncSettingsScreen(this))
 				)
 				.bounds(contentLeft, (TOP_BAR_HEIGHT - 18) / 2, chatBtnWidth, 18)
-				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.chat_heads.tooltip")))
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.settings_sync.tooltip")))
 				.build());
 
 		// Left Panel: Live 3D Showcase + Reset Pose button
@@ -400,9 +401,6 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		}
 		if (this.capesTabButton != null) {
 			this.capesTabButton.active = !onCapesTab;
-		}
-		if (this.chatHeadsToggleButton != null) {
-			this.chatHeadsToggleButton.setMessage(getChatHeadsButtonLabel());
 		}
 
 		// Skins tab visibility & state

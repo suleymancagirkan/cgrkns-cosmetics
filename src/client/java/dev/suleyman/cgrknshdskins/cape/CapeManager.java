@@ -8,6 +8,7 @@ import dev.suleyman.cgrknshdskins.cosmetic.CosmeticRegistry;
 import dev.suleyman.cgrknshdskins.cosmetic.CosmeticType;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.skin.SkinFileImporter;
+import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
@@ -273,6 +274,7 @@ public final class CapeManager {
 			cfg.setSelectedCapeId(entry.id());
 			ConfigManager.getInstance().save();
 			HdSkinManager.getInstance().onCosmeticUpdated();
+			CloudflareSyncManager.getInstance().publishLocalCosmeticsAsync();
 			return true;
 		} catch (IOException e) {
 			CgrknSHdSkins.LOGGER.error("Failed to equip cape {}", entry.id(), e);
@@ -299,6 +301,7 @@ public final class CapeManager {
 		cfg.setSelectedCapeId("");
 		ConfigManager.getInstance().save();
 		HdSkinManager.getInstance().onCosmeticUpdated();
+		CloudflareSyncManager.getInstance().publishLocalCosmeticsAsync();
 	}
 
 	public synchronized boolean deleteCustomCape(CapeEntry entry) {

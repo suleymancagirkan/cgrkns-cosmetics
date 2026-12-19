@@ -7,6 +7,8 @@
 		"AbstractClientPlayerMixin",
 		"PlayerInfoMixin",
 		"PlayerSkinRenderCacheMixin",
+		"AvatarRendererMixin",
+		"PlayerTabOverlayMixin",
 		"ChatListenerMixin",
 		"ChatComponentMixin"
 	],

@@ -2,6 +2,7 @@ package dev.suleyman.cgrknshdskins.mixin;
 
 import com.mojang.authlib.GameProfile;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
+import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -19,10 +20,15 @@ public abstract class PlayerInfoMixin {
 	private GameProfile profile;
 
 	@Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
-	private void cgrknshdskins$overrideLocalPlayerTabSkin(CallbackInfoReturnable<PlayerSkin> cir) {
+	private void cgrknshdskins$overrideLocalOrSyncedTabSkin(CallbackInfoReturnable<PlayerSkin> cir) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && this.profile != null && mc.isLocalPlayer(this.profile.id())) {
+		if (mc == null || this.profile == null || this.profile.id() == null) {
+			return;
+		}
+		if (mc.isLocalPlayer(this.profile.id())) {
 			cir.setReturnValue(HdSkinManager.getInstance().resolveLocalPlayerSkin(cir.getReturnValue()));
+		} else {
+			cir.setReturnValue(CloudflareSyncManager.getInstance().resolveRemotePlayerSkin(this.profile.id(), cir.getReturnValue()));
 		}
 	}
 }

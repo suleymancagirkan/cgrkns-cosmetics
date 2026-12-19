@@ -8,6 +8,10 @@ public final class ModConfig {
 	private boolean slimModel = false;
 	private boolean skinOverrideEnabled = false;
 	private boolean showChatHeads = true;
+	private boolean showOwnNametag = true;
+	private boolean showModBadge = true;
+	private boolean multiplayerSyncEnabled = true;
+	private String syncApiUrl = "";
 	private String selectedCapeId = "";
 	private Map<String, String> extraCosmetics = new LinkedHashMap<>();
 
@@ -43,6 +47,46 @@ public final class ModConfig {
 		this.showChatHeads = showChatHeads;
 	}
 
+	public boolean isShowOwnNametag() {
+		return this.showOwnNametag;
+	}
+
+	public void setShowOwnNametag(boolean showOwnNametag) {
+		this.showOwnNametag = showOwnNametag;
+	}
+
+	public boolean isShowModBadge() {
+		return this.showModBadge;
+	}
+
+	public void setShowModBadge(boolean showModBadge) {
+		this.showModBadge = showModBadge;
+	}
+
+	public boolean isMultiplayerSyncEnabled() {
+		return this.multiplayerSyncEnabled;
+	}
+
+	public void setMultiplayerSyncEnabled(boolean multiplayerSyncEnabled) {
+		this.multiplayerSyncEnabled = multiplayerSyncEnabled;
+	}
+
+	public String getSyncApiUrl() {
+		return this.syncApiUrl == null ? "" : this.syncApiUrl.trim();
+	}
+
+	public void setSyncApiUrl(String syncApiUrl) {
+		if (syncApiUrl == null) {
+			this.syncApiUrl = "";
+		} else {
+			String trimmed = syncApiUrl.trim();
+			while (trimmed.endsWith("/")) {
+				trimmed = trimmed.substring(0, trimmed.length() - 1);
+			}
+			this.syncApiUrl = trimmed;
+		}
+	}
+
 	public String getSelectedCapeId() {
 		return this.selectedCapeId == null ? "" : this.selectedCapeId;
 	}
@@ -64,6 +108,9 @@ public final class ModConfig {
 		}
 		if (this.selectedCapeId == null) {
 			this.selectedCapeId = "";
+		}
+		if (this.syncApiUrl == null) {
+			this.syncApiUrl = "";
 		}
 		if (this.extraCosmetics == null) {
 			this.extraCosmetics = new LinkedHashMap<>();

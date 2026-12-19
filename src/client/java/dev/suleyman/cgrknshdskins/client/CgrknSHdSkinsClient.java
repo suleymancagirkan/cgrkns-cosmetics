@@ -5,6 +5,7 @@ import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.client.keybind.ModKeybindings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
+import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.fabricmc.api.ClientModInitializer;
 
 public final class CgrknSHdSkinsClient implements ClientModInitializer {
@@ -13,6 +14,7 @@ public final class CgrknSHdSkinsClient implements ClientModInitializer {
 		ConfigManager.getInstance().initialize();
 		HdSkinManager.getInstance().initialize();
 		CapeManager.getInstance().initialize();
+		CloudflareSyncManager.getInstance().initialize();
 		ModKeybindings.register();
 
 		CgrknSHdSkins.LOGGER.info(

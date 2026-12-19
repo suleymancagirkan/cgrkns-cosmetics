@@ -6,6 +6,7 @@ import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.cosmetic.CosmeticRegistry;
+import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.ClientAsset;
@@ -159,6 +160,7 @@ public final class HdSkinManager {
 			cfg.setSelectedSkinFile(entry.fileName());
 			cfg.setSkinOverrideEnabled(true);
 			ConfigManager.getInstance().save();
+			CloudflareSyncManager.getInstance().publishLocalCosmeticsAsync();
 			return true;
 		} catch (IOException e) {
 			CgrknSHdSkins.LOGGER.error("Failed to apply HD skin {}", entry.fileName(), e);
@@ -181,6 +183,7 @@ public final class HdSkinManager {
 		cfg.setSelectedSkinFile("");
 		cfg.setSkinOverrideEnabled(false);
 		ConfigManager.getInstance().save();
+		CloudflareSyncManager.getInstance().publishLocalCosmeticsAsync();
 	}
 
 	public synchronized boolean deleteSkin(SkinEntry entry) {
@@ -213,6 +216,7 @@ public final class HdSkinManager {
 			cfg.setSlimModel(slim);
 			invalidateResolvedSkinCache();
 			ConfigManager.getInstance().save();
+			CloudflareSyncManager.getInstance().publishLocalCosmeticsAsync();
 		}
 	}
 
