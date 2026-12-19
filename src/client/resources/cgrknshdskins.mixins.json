@@ -5,7 +5,12 @@
 	"client": [
 		"SkinTextureDownloaderMixin",
 		"AbstractClientPlayerMixin",
-		"PlayerInfoMixin"
+		"PlayerInfoMixin",
+		"ChatListenerMixin",
+		"ChatComponentMixin",
+		"ChatLineConsumerMixin",
+		"ChatDrawingGraphicsAccessMixin",
+		"ChatClickableGraphicsAccessMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

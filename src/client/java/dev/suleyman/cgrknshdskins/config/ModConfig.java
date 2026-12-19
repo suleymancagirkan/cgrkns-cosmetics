@@ -7,6 +7,7 @@ public final class ModConfig {
 	private String selectedSkinFile = "";
 	private boolean slimModel = false;
 	private boolean skinOverrideEnabled = false;
+	private boolean showChatHeads = true;
 	private String selectedCapeId = "";
 	private Map<String, String> extraCosmetics = new LinkedHashMap<>();
 
@@ -32,6 +33,14 @@ public final class ModConfig {
 
 	public void setSkinOverrideEnabled(boolean skinOverrideEnabled) {
 		this.skinOverrideEnabled = skinOverrideEnabled;
+	}
+
+	public boolean isShowChatHeads() {
+		return this.showChatHeads;
+	}
+
+	public void setShowChatHeads(boolean showChatHeads) {
+		this.showChatHeads = showChatHeads;
 	}
 
 	public String getSelectedCapeId() {
