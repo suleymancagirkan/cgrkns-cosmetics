@@ -1,43 +1,29 @@
 package dev.suleyman.cgrknshdskins.client.chat;
 
+import com.mojang.authlib.GameProfile;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
-import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.contents.objects.PlayerSprite;
+import net.minecraft.world.item.component.ResolvableProfile;
 
-import java.util.Collections;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Resolves chat message senders (both signed vanilla chat and server-formatted chat lines)
- * and renders crisp 8x8 2D player face + hat icons aligned with chat text and fade opacity.
- * Automatically reflects local and synced HD skins via PlayerInfo / LocalPlayer.getSkin().
+ * Prepends Minecraft 26.4.1's native PlayerSprite (2D face + hat glyph) directly onto player chat
+ * Components, ensuring full compatibility with ImmediatelyFast, TRender, Sodium, line wrapping,
+ * and local/synced HD skins via PlayerSkinRenderCacheMixin.
  */
 public final class ChatHeadManager {
-	public static final int HEAD_SIZE = 8;
-	public static final int HEAD_GAP = 2;
-	public static final int HEAD_INDENT = HEAD_SIZE + HEAD_GAP;
-
-	private static final Map<GuiMessage, UUID> MESSAGE_SENDERS = Collections.synchronizedMap(new WeakHashMap<>());
-	private static final Set<GuiMessage.Line> FIRST_LINES = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
-
-	private static UUID pendingSenderUuid;
-	private static GuiMessage currentSplittingMessage;
-	private static boolean nextLineIsFirst;
-	private static GuiMessage.Line currentRenderingLine;
+	private static GameProfile pendingSenderProfile;
 
 	private ChatHeadManager() {
 	}
@@ -46,131 +32,88 @@ public final class ChatHeadManager {
 		return ConfigManager.getInstance().getConfig().isShowChatHeads();
 	}
 
-	public static void setPendingSender(UUID senderUuid) {
-		pendingSenderUuid = senderUuid;
+	public static void setPendingSenderProfile(GameProfile profile) {
+		pendingSenderProfile = profile;
+	}
+
+	public static void setPendingSenderFromBoundChat(ChatType.Bound boundChatType) {
+		if (boundChatType == null || boundChatType.name() == null) {
+			return;
+		}
+		String senderName = stripFormattingCodes(boundChatType.name().getString()).trim();
+		if (!senderName.isEmpty()) {
+			pendingSenderProfile = findProfileByUsername(senderName);
+		}
 	}
 
 	public static void clearPendingSender() {
-		pendingSenderUuid = null;
+		pendingSenderProfile = null;
 	}
 
-	public static void onGuiMessageCreated(GuiMessage message) {
-		if (message == null) {
-			return;
-		}
-		UUID resolved = pendingSenderUuid;
-		pendingSenderUuid = null;
+	public static Component prependPlayerHeadIfApplicable(Component original) {
+		GameProfile captured = pendingSenderProfile;
+		pendingSenderProfile = null;
 
-		if (resolved == null) {
-			resolved = detectSenderFromContent(message.content());
+		if (original == null || !isEnabled()) {
+			return original;
 		}
-		if (resolved != null) {
-			MESSAGE_SENDERS.put(message, resolved);
+
+		GameProfile sender = captured != null ? captured : detectSenderProfileFromContent(original);
+		if (sender == null) {
+			return original;
 		}
+
+		// Force pure white style on the PlayerSprite glyph so outer chat color styles never tint the face colors
+		MutableComponent headSprite = Component.object(
+				new PlayerSprite(ResolvableProfile.createResolved(sender), true)
+		).withStyle(Style.EMPTY.withColor(ChatFormatting.WHITE).withBold(false).withItalic(false));
+
+		return Component.empty()
+				.append(headSprite)
+				.append(Component.literal(" "))
+				.append(original);
 	}
 
-	public static void beginSplittingMessage(GuiMessage message) {
-		currentSplittingMessage = message;
-		nextLineIsFirst = true;
-	}
-
-	public static void endSplittingMessage() {
-		currentSplittingMessage = null;
-		nextLineIsFirst = false;
-	}
-
-	public static void onLineCreated(GuiMessage.Line line) {
-		if (line != null && currentSplittingMessage != null && line.parent() == currentSplittingMessage && nextLineIsFirst) {
-			FIRST_LINES.add(line);
-			nextLineIsFirst = false;
+	private static GameProfile findProfileByUsername(String username) {
+		if (username == null || username.isBlank()) {
+			return null;
 		}
-	}
-
-	public static boolean hasHead(GuiMessage message) {
-		return isEnabled() && message != null && MESSAGE_SENDERS.containsKey(message);
-	}
-
-	public static void setCurrentRenderingLine(GuiMessage.Line line) {
-		currentRenderingLine = line;
-	}
-
-	public static int getCurrentLineIndent() {
-		if (!isEnabled() || currentRenderingLine == null) {
-			return 0;
-		}
-		return MESSAGE_SENDERS.containsKey(currentRenderingLine.parent()) ? HEAD_INDENT : 0;
-	}
-
-	public static void renderHeadIfFirstLine(GuiGraphicsExtractor graphics, int y, float opacity) {
-		if (!isEnabled() || graphics == null || currentRenderingLine == null || opacity <= 1.0E-4f) {
-			return;
-		}
-		if (!FIRST_LINES.contains(currentRenderingLine)) {
-			return;
-		}
-
-		UUID senderId = MESSAGE_SENDERS.get(currentRenderingLine.parent());
-		if (senderId == null) {
-			return;
-		}
-
-		Identifier skinTexture = resolveSkinTexture(senderId);
-		if (skinTexture == null) {
-			return;
-		}
-
-		int tint = ARGB.white(Math.clamp(opacity, 0.0f, 1.0f));
-		// Base face UV (8..16, 8..16) in 64x64 normalized UV coordinates — works cleanly up to 2048x2048 HD skins
-		graphics.blit(GuiPipeline.TEXTURED, skinTexture, 0, y, 8.0f, 8.0f, HEAD_SIZE, HEAD_SIZE, 64, 64, tint);
-		// Outer hat layer UV (40..48, 8..16)
-		graphics.blit(GuiPipeline.TEXTURED, skinTexture, 0, y, 40.0f, 8.0f, HEAD_SIZE, HEAD_SIZE, 64, 64, tint);
-	}
-
-	private static Identifier resolveSkinTexture(UUID senderUuid) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
 			return null;
 		}
 
-		if (mc.player != null && mc.isLocalPlayer(senderUuid)) {
-			PlayerSkin localSkin = mc.player.getSkin();
-			if (localSkin != null && localSkin.body() != null) {
-				return localSkin.body().texturePath();
-			}
+		if (mc.player != null && mc.player.getGameProfile() != null
+				&& username.equalsIgnoreCase(mc.player.getGameProfile().name())) {
+			return mc.player.getGameProfile();
 		}
 
 		ClientPacketListener connection = mc.getConnection();
 		if (connection != null) {
-			PlayerInfo info = connection.getPlayerInfo(senderUuid);
-			if (info != null) {
-				PlayerSkin skin = info.getSkin();
-				if (skin != null && skin.body() != null) {
-					return skin.body().texturePath();
+			PlayerInfo exact = connection.getPlayerInfo(username);
+			if (exact != null && exact.getProfile() != null) {
+				return exact.getProfile();
+			}
+			for (PlayerInfo info : connection.getOnlinePlayers()) {
+				if (info.getProfile() != null && username.equalsIgnoreCase(info.getProfile().name())) {
+					return info.getProfile();
 				}
 			}
+		}
+
+		if (mc.getUser() != null && username.equalsIgnoreCase(mc.getUser().getName())) {
+			return new GameProfile(mc.getUser().getProfileId(), mc.getUser().getName());
 		}
 		return null;
 	}
 
-	/**
-	 * Fallback sender detection for server-formatted / disguised chat messages
-	 * (e.g. "<Player> hi", "[VIP] Player: hi", "Player » hi") by inspecting Component insertions
-	 * and matching online player names in the chat prefix before ':', '>', or '»'.
-	 */
-	private static UUID detectSenderFromContent(Component content) {
-		if (content == null) {
-			return null;
-		}
+	private static GameProfile detectSenderProfileFromContent(Component content) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
 			return null;
 		}
-		ClientPacketListener connection = mc.getConnection();
-		if (connection == null) {
-			return null;
-		}
 
-		// 1. Check Style insertion (vanilla & many chat plugins attach the exact sender username as insertion)
+		// 1. Check Style insertion (vanilla & many server chat plugins attach the exact username here)
 		AtomicReference<String> insertionName = new AtomicReference<>();
 		content.visitWithoutResult((style, text) -> {
 			if (style != null && style.getInsertion() != null && !style.getInsertion().isBlank()) {
@@ -181,13 +124,13 @@ public final class ChatHeadManager {
 		}, content.getStyle());
 
 		if (insertionName.get() != null) {
-			PlayerInfo byInsertion = connection.getPlayerInfo(insertionName.get());
-			if (byInsertion != null && byInsertion.getProfile() != null) {
-				return byInsertion.getProfile().id();
+			GameProfile byInsertion = findProfileByUsername(insertionName.get());
+			if (byInsertion != null) {
+				return byInsertion;
 			}
 		}
 
-		// 2. Match online player names inside the chat prefix (before ':', '>', or '»')
+		// 2. Match online player names (or local player) inside chat prefix before ':', '>', or '»'
 		String plain = stripFormattingCodes(content.getString());
 		int delimIdx = findChatDelimiterIndex(plain);
 		if (delimIdx <= 0) {
@@ -195,24 +138,35 @@ public final class ChatHeadManager {
 		}
 
 		String prefix = plain.substring(0, delimIdx + 1);
-		PlayerInfo bestMatch = null;
-		int bestNameLen = 0;
 
+		if (mc.player != null && mc.player.getGameProfile() != null) {
+			String localName = mc.player.getGameProfile().name();
+			if (localName != null && containsWholeUsername(prefix, localName)) {
+				return mc.player.getGameProfile();
+			}
+		}
+
+		ClientPacketListener connection = mc.getConnection();
+		if (connection == null) {
+			return null;
+		}
+
+		GameProfile bestProfile = null;
+		int bestLen = 0;
 		for (PlayerInfo info : connection.getOnlinePlayers()) {
 			if (info.getProfile() == null || info.getProfile().name() == null) {
 				continue;
 			}
 			String name = info.getProfile().name();
-			if (name.length() < 3 || name.length() <= bestNameLen) {
+			if (name.length() < 2 || name.length() <= bestLen) {
 				continue;
 			}
 			if (containsWholeUsername(prefix, name)) {
-				bestMatch = info;
-				bestNameLen = name.length();
+				bestProfile = info.getProfile();
+				bestLen = name.length();
 			}
 		}
-
-		return bestMatch != null ? bestMatch.getProfile().id() : null;
+		return bestProfile;
 	}
 
 	private static String stripFormattingCodes(String input) {
@@ -232,7 +186,7 @@ public final class ChatHeadManager {
 	}
 
 	private static int findChatDelimiterIndex(String plain) {
-		int limit = Math.min(plain.length(), 64);
+		int limit = Math.min(plain.length(), 72);
 		for (int i = 0; i < limit; i++) {
 			char c = plain.charAt(i);
 			if (c == ':' || c == '>' || c == '»') {

@@ -6,11 +6,9 @@
 		"SkinTextureDownloaderMixin",
 		"AbstractClientPlayerMixin",
 		"PlayerInfoMixin",
+		"PlayerSkinRenderCacheMixin",
 		"ChatListenerMixin",
-		"ChatComponentMixin",
-		"ChatLineConsumerMixin",
-		"ChatDrawingGraphicsAccessMixin",
-		"ChatClickableGraphicsAccessMixin"
+		"ChatComponentMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
