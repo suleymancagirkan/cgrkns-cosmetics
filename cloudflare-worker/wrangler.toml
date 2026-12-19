@@ -1,0 +1,7 @@
+name = "cgrkns-cosmetics-sync"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[r2_buckets]]
+binding = "COSMETICS_BUCKET"
+bucket_name = "cgrkns-cosmetics"
