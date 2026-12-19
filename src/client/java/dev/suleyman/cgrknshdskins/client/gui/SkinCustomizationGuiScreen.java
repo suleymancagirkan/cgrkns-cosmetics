@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.nio.file.Path;
@@ -29,7 +30,11 @@ import java.util.List;
  * - Bottom bar: Live feedback status message + Done button
  */
 public final class SkinCustomizationGuiScreen extends Screen {
-	private static final int TOP_BAR_HEIGHT = 28;
+	private static final Identifier TITLE_BANNER_TEXTURE = CgrknSHdSkins.id("textures/gui/title_banner.png");
+	private static final int TITLE_BANNER_TEX_WIDTH = 1024;
+	private static final int TITLE_BANNER_TEX_HEIGHT = 351;
+
+	private static final int TOP_BAR_HEIGHT = 48;
 	private static final int BOTTOM_BAR_HEIGHT = 28;
 	private static final int OUTER_MARGIN = 12;
 	private static final int PANEL_GAP = 8;
@@ -121,14 +126,13 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		this.rightPanelY = contentTop + TAB_HEIGHT + 2;
 		this.rightPanelHeight = contentHeight - TAB_HEIGHT - 2;
 
-		// Top Bar: Chat Heads ON/OFF quick toggle positioned left of the Max: 2048x2048 badge
-		int badgeApproxWidth = 86;
-		int chatBtnWidth = 104;
+		// Top Bar Left: Chat Heads ON/OFF quick toggle (centered vertically alongside the top-center title banner)
+		int chatBtnWidth = 98;
 		this.chatHeadsToggleButton = addRenderableWidget(Button.builder(
 						getChatHeadsButtonLabel(),
 						btn -> toggleChatHeads()
 				)
-				.bounds(contentLeft + contentWidth - badgeApproxWidth - chatBtnWidth - 8, 5, chatBtnWidth, 18)
+				.bounds(contentLeft, (TOP_BAR_HEIGHT - 18) / 2, chatBtnWidth, 18)
 				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.chat_heads.tooltip")))
 				.build());
 
@@ -792,13 +796,28 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		int contentWidth = this.leftPanelWidth + PANEL_GAP + this.rightPanelWidth;
 		int contentLeft = this.leftPanelX;
 
-		// Top Header Bar
-		graphics.fill(0, 0, this.width, TOP_BAR_HEIGHT, 0xA8080808);
+		// Top Header Bar with centered Minecraft Update-style "CGRKN'S COSMETICS" Title Banner + top padding
+		graphics.fill(0, 0, this.width, TOP_BAR_HEIGHT, 0xB0080808);
 		graphics.fill(0, TOP_BAR_HEIGHT - 1, this.width, TOP_BAR_HEIGHT, VanillaUiDrawHelper.COLOR_BEVEL_MID);
-		graphics.text(this.font, this.title, contentLeft, 10, VanillaUiDrawHelper.TEXT_WHITE, true);
+
+		int bannerTopPad = 6;
+		int bannerHeight = TOP_BAR_HEIGHT - bannerTopPad - 5; // 37px tall crisp banner
+		int bannerWidth = Math.round(bannerHeight * ((float) TITLE_BANNER_TEX_WIDTH / (float) TITLE_BANNER_TEX_HEIGHT));
+		int bannerX = (this.width - bannerWidth) / 2;
+		graphics.blit(
+				TITLE_BANNER_TEXTURE,
+				bannerX,
+				bannerTopPad,
+				bannerX + bannerWidth,
+				bannerTopPad + bannerHeight,
+				0.0f,
+				1.0f,
+				0.0f,
+				1.0f
+		);
 
 		String maxLimitText = Component.translatable("gui.cgrknshdskins.max_resolution", CgrknSHdSkins.MAX_SKIN_SIZE, CgrknSHdSkins.MAX_SKIN_SIZE).getString();
-		VanillaUiDrawHelper.drawResolutionBadge(graphics, this.font, maxLimitText, contentLeft + contentWidth, 8, CgrknSHdSkins.MAX_SKIN_SIZE);
+		VanillaUiDrawHelper.drawResolutionBadge(graphics, this.font, maxLimitText, contentLeft + contentWidth, (TOP_BAR_HEIGHT - 12) / 2, CgrknSHdSkins.MAX_SKIN_SIZE);
 
 		// Left Panel Frame & Header
 		VanillaUiDrawHelper.drawVanillaPanel(graphics, this.leftPanelX, this.leftPanelY, this.leftPanelWidth, this.leftPanelHeight);

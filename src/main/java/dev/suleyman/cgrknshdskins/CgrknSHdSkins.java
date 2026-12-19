@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 
 public final class CgrknSHdSkins {
 	public static final String MOD_ID = "cgrknshdskins";
-	public static final String MOD_NAME = "Cgrkn's HD Skins";
+	public static final String MOD_NAME = "Cgrkn's Cosmetics";
 
 	public static final int MIN_SKIN_SIZE = 64;
 	public static final int MAX_SKIN_SIZE = 2048;
