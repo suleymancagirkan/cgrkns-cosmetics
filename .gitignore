@@ -38,3 +38,11 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# cloudflare / node
+
+.wrangler/
+cloudflare-worker/.wrangler/
+node_modules/
+cloudflare-worker/node_modules/
+.dev.vars
