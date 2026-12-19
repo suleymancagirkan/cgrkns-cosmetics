@@ -107,4 +107,26 @@ public final class VanillaUiDrawHelper {
 		// Outer hat layer UV: (40..48, 8..16) in 64x64 normalized space
 		graphics.blit(skinTexture, x, y, x + size, y + size, 40.0f / 64.0f, 48.0f / 64.0f, 8.0f / 64.0f, 16.0f / 64.0f);
 	}
+
+	/**
+	 * Renders the front motif (10x16 box at UV 1..11, 1..17 in 64x32 normalized space)
+	 * of any official or HD 2:1 cape inside a sunken vanilla showcase pedestal.
+	 */
+	public static void drawCapeFrontThumbnail(GuiGraphicsExtractor graphics, Identifier capeTexture, int x, int y, int width, int height) {
+		drawSunkenBox(graphics, x - 1, y - 1, width + 2, height + 2);
+		if (capeTexture == null) {
+			return;
+		}
+		graphics.blit(
+				capeTexture,
+				x,
+				y,
+				x + width,
+				y + height,
+				1.0f / 64.0f,
+				11.0f / 64.0f,
+				1.0f / 32.0f,
+				17.0f / 32.0f
+		);
+	}
 }

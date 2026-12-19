@@ -1,5 +1,6 @@
 package dev.suleyman.cgrknshdskins.client.gui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -7,42 +8,44 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
-import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.function.Supplier;
 
 /**
- * Interactive 3D player model preview widget inside a vanilla sunken viewport.
- * Supports click-and-drag rotation, double-click pose reset, subtle idle breathing pose,
- * and live switching between Classic (4px) and Slim (3px) player models.
+ * Full 3D character & cosmetic showcase widget powered by Minecraft 26.4.1 AvatarRenderState.
+ * Renders HD skins, 3D Skin Layers, waving 3D Capes, and Cape-textured 3D Elytras with
+ * smooth auto-turn between Front (Skins) and Back (Capes) views plus 360-degree drag rotation.
  */
 public final class PlayerPreviewWidget extends AbstractWidget {
+	public static final float FRONT_SHOWCASE_YAW = 25.0f;
+	public static final float BACK_CAPE_SHOWCASE_YAW = 205.0f;
+
 	private static final float DEFAULT_ROTATION_X = -6.0f;
-	private static final float DEFAULT_ROTATION_Y = 28.0f;
-	private static final float ROTATION_X_LIMIT = 45.0f;
+	private static final float ROTATION_X_LIMIT = 40.0f;
 	private static final float ROTATION_SENSITIVITY = 2.4f;
-	private static final float PIVOT_Y = -1.0625f;
+	private static final int FULL_BRIGHT_LIGHT = 15728880;
 
 	private final Font font;
-	private final IdlePlayerModel wideModel;
-	private final IdlePlayerModel slimModel;
 	private final Supplier<PlayerSkin> skinSupplier;
 	private final Supplier<String> captionSupplier;
 
 	private float rotationX = DEFAULT_ROTATION_X;
-	private float rotationY = DEFAULT_ROTATION_Y;
+	private float rotationY = FRONT_SHOWCASE_YAW;
+	private Float targetRotationY = null;
+	private boolean elytraPreviewMode = false;
+	private long lastFrameNanos = 0L;
 
 	public PlayerPreviewWidget(
 			int x,
@@ -50,21 +53,30 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 			int width,
 			int height,
 			Font font,
-			EntityModelSet entityModels,
 			Supplier<PlayerSkin> skinSupplier,
 			Supplier<String> captionSupplier
 	) {
 		super(x, y, width, height, CommonComponents.EMPTY);
 		this.font = font;
-		this.wideModel = new IdlePlayerModel(entityModels.bakeLayer(ModelLayers.PLAYER));
-		this.slimModel = new IdlePlayerModel(entityModels.bakeLayer(ModelLayers.PLAYER_SLIM));
 		this.skinSupplier = skinSupplier;
 		this.captionSupplier = captionSupplier;
 	}
 
-	public void resetRotation() {
+	public void resetRotation(boolean faceBackForCape) {
 		this.rotationX = DEFAULT_ROTATION_X;
-		this.rotationY = DEFAULT_ROTATION_Y;
+		this.targetRotationY = faceBackForCape ? BACK_CAPE_SHOWCASE_YAW : FRONT_SHOWCASE_YAW;
+	}
+
+	public void animateToShowcaseAngle(float desiredYaw) {
+		this.targetRotationY = desiredYaw;
+	}
+
+	public boolean isElytraPreviewMode() {
+		return this.elytraPreviewMode;
+	}
+
+	public void setElytraPreviewMode(boolean elytraPreviewMode) {
+		this.elytraPreviewMode = elytraPreviewMode;
 	}
 
 	@Override
@@ -74,30 +86,48 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 		int w = getWidth();
 		int h = getHeight();
 
-		VanillaUiDrawHelper.drawSunkenBox(graphics, x, y, w, h);
+		long nowNanos = Util.getNanos();
+		float dt = this.lastFrameNanos == 0L
+				? 0.016f
+				: Math.clamp((nowNanos - this.lastFrameNanos) / 1_000_000_000.0f, 0.001f, 0.1f);
+		this.lastFrameNanos = nowNanos;
 
-		// Subtle vertical gradient inside the 3D viewport like the vanilla inventory player box
+		if (this.targetRotationY != null) {
+			float diff = Mth.wrapDegrees(this.targetRotationY - this.rotationY);
+			if (Math.abs(diff) < 0.5f) {
+				this.rotationY = this.targetRotationY;
+				this.targetRotationY = null;
+			} else {
+				this.rotationY = (this.rotationY + diff * Math.min(1.0f, dt * 10.0f)) % 360.0f;
+			}
+		}
+
+		VanillaUiDrawHelper.drawSunkenBox(graphics, x, y, w, h);
 		graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, 0xCC050505, 0xCC161616);
 
 		PlayerSkin skin = this.skinSupplier.get();
 		if (skin != null) {
-			IdlePlayerModel activeModel = skin.model() == PlayerModelType.SLIM ? this.slimModel : this.wideModel;
-			float timeSeconds = (Util.getNanos() / 1_000_000_000.0f);
-			activeModel.setIdleTime(timeSeconds);
-
+			float timeSeconds = nowNanos / 1_000_000_000.0f;
 			int footerHeight = 24;
 			int viewportTop = y + 4;
 			int viewportBottom = Math.max(viewportTop + 32, y + h - footerHeight);
 			int viewportHeight = viewportBottom - viewportTop;
-			float fitScale = 0.88f * viewportHeight / 2.125f;
 
-			graphics.skin(
-					activeModel,
-					skin.body().texturePath(),
-					fitScale,
-					this.rotationX,
-					this.rotationY,
-					PIVOT_Y,
+			AvatarRenderState state = buildShowcaseRenderState(skin, timeSeconds);
+			float entityScale = viewportHeight * 0.42f;
+
+			float pitchRad = this.rotationX * ((float) Math.PI / 180.0f);
+			Quaternionf poseRotation = new Quaternionf().rotateZ((float) Math.PI);
+			Quaternionf cameraAngle = new Quaternionf().rotateX(pitchRad);
+			poseRotation.mul(cameraAngle);
+
+			Vector3f translation = new Vector3f(0.0f, state.boundingBoxHeight / 2.0f + 0.0625f, 0.0f);
+			graphics.entity(
+					state,
+					entityScale,
+					translation,
+					poseRotation,
+					cameraAngle,
 					x + 2,
 					viewportTop,
 					x + w - 2,
@@ -105,7 +135,7 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 			);
 		}
 
-		// Footer info bar inside the preview viewport
+		// Footer info bar inside the 3D showcase viewport
 		int footerY = y + h - 23;
 		graphics.fill(x + 1, footerY, x + w - 1, y + h - 1, 0xBB0A0A0A);
 		graphics.fill(x + 1, footerY, x + w - 1, footerY + 1, VanillaUiDrawHelper.COLOR_BEVEL_DARK);
@@ -120,22 +150,76 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 		graphics.centeredText(this.font, dragHint, x + w / 2, footerY + 13, VanillaUiDrawHelper.TEXT_DARK_GRAY);
 	}
 
+	private AvatarRenderState buildShowcaseRenderState(PlayerSkin skin, float timeSeconds) {
+		AvatarRenderState state = new AvatarRenderState();
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.player != null) {
+			state.entityType = mc.player.getType();
+		}
+		state.skin = skin;
+		state.pose = Pose.STANDING;
+		state.boundingBoxWidth = 0.6f;
+		state.boundingBoxHeight = 1.8f;
+		state.eyeHeight = 1.62f;
+		state.scale = 1.0f;
+		state.ageScale = 1.0f;
+		state.lightCoords = FULL_BRIGHT_LIGHT;
+		state.outlineColor = 0;
+
+		// Subtle idle breathing, arm sway & natural head motion
+		state.ageInTicks = timeSeconds * 20.0f;
+		state.bodyRot = 180.0f - this.rotationY;
+		state.yRot = Mth.sin(timeSeconds * 0.7f) * 3.5f;
+		state.xRot = Mth.cos(timeSeconds * 0.5f) * 2.0f;
+
+		// Enable all 3D skin layers + cape
+		state.showHat = true;
+		state.showJacket = true;
+		state.showLeftSleeve = true;
+		state.showRightSleeve = true;
+		state.showLeftPants = true;
+		state.showRightPants = true;
+		state.showCape = (skin.cape() != null);
+
+		// Gentle silk breeze wave on the 3D cape
+		state.capeLean = 7.0f + Mth.sin(timeSeconds * 1.4f) * 3.0f;
+		state.capeFlap = 2.5f + Mth.cos(timeSeconds * 1.9f) * 2.2f;
+		state.capeLean2 = Mth.sin(timeSeconds * 0.9f) * 2.0f;
+
+		// Equipment defaults + optional 3D Elytra showcase mode
+		state.headEquipment = ItemStack.EMPTY;
+		state.legsEquipment = ItemStack.EMPTY;
+		state.feetEquipment = ItemStack.EMPTY;
+		if (this.elytraPreviewMode) {
+			state.chestEquipment = new ItemStack(Items.ELYTRA);
+			state.elytraRotX = 0.2617994f + Mth.sin(timeSeconds * 1.3f) * 0.02f;
+			state.elytraRotZ = -0.2617994f - Mth.cos(timeSeconds * 1.3f) * 0.025f;
+			state.elytraRotY = 0.0f;
+		} else {
+			state.chestEquipment = ItemStack.EMPTY;
+		}
+
+		return state;
+	}
+
 	@Override
 	public void onClick(MouseButtonEvent event, boolean doubleClick) {
+		this.targetRotationY = null;
 		if (doubleClick) {
-			resetRotation();
+			this.rotationX = DEFAULT_ROTATION_X;
+			this.rotationY = FRONT_SHOWCASE_YAW;
 		}
 	}
 
 	@Override
 	protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
+		this.targetRotationY = null;
 		this.rotationX = Math.clamp(this.rotationX - (float) dragY * ROTATION_SENSITIVITY, -ROTATION_X_LIMIT, ROTATION_X_LIMIT);
 		this.rotationY = (this.rotationY + (float) dragX * ROTATION_SENSITIVITY) % 360.0f;
 	}
 
 	@Override
 	public void playDownSound(SoundManager soundManager) {
-		// Silent drag interaction just like vanilla PlayerSkinWidget
 	}
 
 	@Override
@@ -145,45 +229,5 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 	@Override
 	public ComponentPath nextFocusPath(FocusNavigationEvent event) {
 		return null;
-	}
-
-	/**
-	 * Applies a subtle vanilla idle breathing & natural arm sway pose during setupAnim.
-	 * Child sleeves/hat inherit parent rotations automatically in Minecraft 26.4.1's ModelPart hierarchy.
-	 */
-	private static final class IdlePlayerModel extends Model.Simple {
-		private final ModelPart head;
-		private final ModelPart rightArm;
-		private final ModelPart leftArm;
-		private float idleTimeSeconds;
-
-		private IdlePlayerModel(ModelPart root) {
-			super(root, RenderTypes::entityTranslucent);
-			this.head = root.hasChild("head") ? root.getChild("head") : null;
-			this.rightArm = root.hasChild("right_arm") ? root.getChild("right_arm") : null;
-			this.leftArm = root.hasChild("left_arm") ? root.getChild("left_arm") : null;
-		}
-
-		private void setIdleTime(float idleTimeSeconds) {
-			this.idleTimeSeconds = idleTimeSeconds;
-		}
-
-		@Override
-		public void setupAnim(Unit state) {
-			super.setupAnim(state);
-			float t = this.idleTimeSeconds;
-			if (this.head != null) {
-				this.head.yRot = Mth.sin(t * 0.7f) * 0.04f;
-				this.head.xRot = Mth.cos(t * 0.5f) * 0.025f;
-			}
-			if (this.rightArm != null) {
-				this.rightArm.zRot = 0.055f + Mth.cos(t * 1.35f) * 0.03f;
-				this.rightArm.xRot = Mth.sin(t * 1.05f) * 0.035f;
-			}
-			if (this.leftArm != null) {
-				this.leftArm.zRot = -0.055f - Mth.cos(t * 1.35f) * 0.03f;
-				this.leftArm.xRot = -Mth.sin(t * 1.05f) * 0.035f;
-			}
-		}
 	}
 }

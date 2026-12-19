@@ -20,12 +20,16 @@ public final class ConfigManager {
 
 	private final Path modConfigDir;
 	private final Path skinsDir;
+	private final Path customCapesDir;
+	private final Path capesCacheDir;
 	private final Path configFile;
 	private ModConfig config = new ModConfig();
 
 	private ConfigManager() {
 		this.modConfigDir = FabricLoader.getInstance().getConfigDir().resolve(CgrknSHdSkins.MOD_ID);
 		this.skinsDir = this.modConfigDir.resolve("skins");
+		this.customCapesDir = this.modConfigDir.resolve("capes").resolve("custom");
+		this.capesCacheDir = this.modConfigDir.resolve("capes").resolve("cache");
 		this.configFile = this.modConfigDir.resolve("config.json");
 	}
 
@@ -42,8 +46,10 @@ public final class ConfigManager {
 		try {
 			Files.createDirectories(this.modConfigDir);
 			Files.createDirectories(this.skinsDir);
+			Files.createDirectories(this.customCapesDir);
+			Files.createDirectories(this.capesCacheDir);
 		} catch (IOException e) {
-			CgrknSHdSkins.LOGGER.error("Failed to create config/skins directories at {}", this.modConfigDir, e);
+			CgrknSHdSkins.LOGGER.error("Failed to create config/skins/capes directories at {}", this.modConfigDir, e);
 		}
 	}
 
@@ -95,6 +101,14 @@ public final class ConfigManager {
 
 	public Path getSkinsDir() {
 		return this.skinsDir;
+	}
+
+	public Path getCustomCapesDir() {
+		return this.customCapesDir;
+	}
+
+	public Path getCapesCacheDir() {
+		return this.capesCacheDir;
 	}
 
 	public Path getConfigFile() {

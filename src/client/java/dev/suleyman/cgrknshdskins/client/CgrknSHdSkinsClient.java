@@ -1,6 +1,7 @@
 package dev.suleyman.cgrknshdskins.client;
 
 import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
+import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.client.keybind.ModKeybindings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
@@ -11,6 +12,7 @@ public final class CgrknSHdSkinsClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ConfigManager.getInstance().initialize();
 		HdSkinManager.getInstance().initialize();
+		CapeManager.getInstance().initialize();
 		ModKeybindings.register();
 
 		CgrknSHdSkins.LOGGER.info(

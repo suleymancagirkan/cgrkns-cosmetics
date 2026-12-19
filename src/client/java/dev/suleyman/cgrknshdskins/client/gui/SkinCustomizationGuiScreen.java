@@ -1,11 +1,11 @@
 package dev.suleyman.cgrknshdskins.client.gui;
 
 import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
+import dev.suleyman.cgrknshdskins.cape.CapeEntry;
+import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.client.keybind.ModKeybindings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
-import dev.suleyman.cgrknshdskins.cosmetic.CosmeticRegistry;
-import dev.suleyman.cgrknshdskins.cosmetic.CosmeticType;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.skin.SkinEntry;
 import dev.suleyman.cgrknshdskins.skin.SkinFileImporter;
@@ -22,10 +22,10 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Strictly vanilla-styled HD Skin & Customization Screen.
- * - Top bar: Title + "Max: 2048x2048" badge
- * - Left panel: Interactive 3D player model preview with click-and-drag rotation & Classic/Slim live toggle
- * - Right panel: Tabbed navigation ("Skins" active tab + "Capes" placeholder tab for Phase 2)
+ * Strictly vanilla-styled HD Skin & Cape 3D Showcase Customization Screen.
+ * - Top bar: Title, Chat Heads ON/OFF quick toggle, and "Max: 2048x2048" badge
+ * - Left panel: Live 3D AvatarRenderState showcase (HD Skin + 3D Waving Cape + 3D Elytra toggle)
+ * - Right panel: Tabbed navigation ("Skins" tab + "Capes" 3D Showcase tab with 36 official capes & custom HD upload)
  * - Bottom bar: Live feedback status message + Done button
  */
 public final class SkinCustomizationGuiScreen extends Screen {
@@ -35,16 +35,25 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private static final int PANEL_GAP = 8;
 	private static final int TAB_HEIGHT = 20;
 
+	public enum CapeFilter {
+		ALL,
+		OFFICIAL,
+		CUSTOM
+	}
+
 	private final Screen parent;
 
 	private CustomizationTab activeTab = CustomizationTab.SKINS;
+	private CapeFilter capeFilter = CapeFilter.ALL;
 	private boolean previewSlimModel;
-	private SkinEntry previewEntry;
+	private SkinEntry previewSkinEntry;
+	private CapeEntry previewCapeEntry;
+	private boolean previewHideCape = false;
 
 	private String statusMessage = "";
 	private int statusColor = VanillaUiDrawHelper.TEXT_GRAY;
 
-	// Layout metrics cached during init()
+	// Layout metrics
 	private int leftPanelX;
 	private int leftPanelY;
 	private int leftPanelWidth;
@@ -55,16 +64,30 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private int rightPanelWidth;
 	private int rightPanelHeight;
 
-	// Widgets
+	// Shared widgets
 	private PlayerPreviewWidget previewWidget;
-	private SkinListWidget skinListWidget;
 	private Button skinsTabButton;
 	private Button capesTabButton;
-	private Button importButton;
-	private Button applyButton;
-	private Button deleteButton;
+	private Button chatHeadsToggleButton;
+
+	// Skins tab widgets
+	private SkinListWidget skinListWidget;
+	private Button importSkinButton;
+	private Button applySkinButton;
+	private Button deleteSkinButton;
 	private Button modelToggleButton;
-	private Button resetVanillaButton;
+	private Button resetVanillaSkinButton;
+
+	// Capes tab widgets
+	private CapeShowcaseGridWidget capeGridWidget;
+	private Button filterAllCapesButton;
+	private Button filterOfficialCapesButton;
+	private Button filterCustomCapesButton;
+	private Button uploadCapeButton;
+	private Button equipCapeButton;
+	private Button unequipCapeButton;
+	private Button deleteCustomCapeButton;
+	private Button capeOrElytraViewButton;
 
 	public SkinCustomizationGuiScreen(Screen parent) {
 		super(Component.translatable("gui.cgrknshdskins.title"));
@@ -74,18 +97,21 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 	@Override
 	protected void init() {
-		HdSkinManager manager = HdSkinManager.getInstance();
-		manager.refreshSkins();
+		HdSkinManager skinManager = HdSkinManager.getInstance();
+		skinManager.refreshSkins();
+
+		CapeManager capeManager = CapeManager.getInstance();
+		capeManager.refreshCapes();
 
 		ModConfig cfg = ConfigManager.getInstance().getConfig();
 		this.previewSlimModel = cfg.isSlimModel();
 
-		int contentWidth = Math.min(460, this.width - OUTER_MARGIN * 2);
+		int contentWidth = Math.min(476, this.width - OUTER_MARGIN * 2);
 		int contentLeft = (this.width - contentWidth) / 2;
 		int contentTop = TOP_BAR_HEIGHT + 4;
-		int contentHeight = Math.max(150, this.height - TOP_BAR_HEIGHT - BOTTOM_BAR_HEIGHT - 8);
+		int contentHeight = Math.max(160, this.height - TOP_BAR_HEIGHT - BOTTOM_BAR_HEIGHT - 8);
 
-		this.leftPanelWidth = Math.clamp((int) (contentWidth * 0.36f), 130, 172);
+		this.leftPanelWidth = Math.clamp((int) (contentWidth * 0.35f), 132, 172);
 		this.leftPanelX = contentLeft;
 		this.leftPanelY = contentTop;
 		this.leftPanelHeight = contentHeight;
@@ -95,27 +121,40 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		this.rightPanelY = contentTop + TAB_HEIGHT + 2;
 		this.rightPanelHeight = contentHeight - TAB_HEIGHT - 2;
 
-		// Left Panel: Live 3D Player Preview + Reset Pose button
+		// Top Bar: Chat Heads ON/OFF quick toggle positioned left of the Max: 2048x2048 badge
+		int badgeApproxWidth = 86;
+		int chatBtnWidth = 104;
+		this.chatHeadsToggleButton = addRenderableWidget(Button.builder(
+						getChatHeadsButtonLabel(),
+						btn -> toggleChatHeads()
+				)
+				.bounds(contentLeft + contentWidth - badgeApproxWidth - chatBtnWidth - 8, 5, chatBtnWidth, 18)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.chat_heads.tooltip")))
+				.build());
+
+		// Left Panel: Live 3D Showcase + Reset Pose button
 		this.previewWidget = addRenderableWidget(new PlayerPreviewWidget(
 				this.leftPanelX + 6,
 				this.leftPanelY + 18,
 				this.leftPanelWidth - 12,
 				this.leftPanelHeight - 46,
 				this.font,
-				this.minecraft.getEntityModels(),
 				this::supplyPreviewSkin,
 				this::buildPreviewCaption
 		));
+		if (this.activeTab == CustomizationTab.CAPES) {
+			this.previewWidget.resetRotation(true);
+		}
 
 		addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.reset_pose"),
-						btn -> this.previewWidget.resetRotation()
+						btn -> this.previewWidget.resetRotation(this.activeTab == CustomizationTab.CAPES)
 				)
 				.bounds(this.leftPanelX + 6, this.leftPanelY + this.leftPanelHeight - 24, this.leftPanelWidth - 12, 18)
 				.build());
 
 		// Right Panel Tabs: Skins | Capes
-		int tabWidth = 78;
+		int tabWidth = 82;
 		this.skinsTabButton = addRenderableWidget(Button.builder(
 						CustomizationTab.SKINS.title(),
 						btn -> switchTab(CustomizationTab.SKINS)
@@ -128,67 +167,67 @@ public final class SkinCustomizationGuiScreen extends Screen {
 						btn -> switchTab(CustomizationTab.CAPES)
 				)
 				.bounds(this.rightPanelX + tabWidth + 4, contentTop, tabWidth, TAB_HEIGHT)
-				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.capes.tooltip")))
 				.build());
 
-		// Right Panel (Skins Tab): Scrollable list + 2 rows of crisp vanilla action buttons
 		int innerX = this.rightPanelX + 6;
 		int innerWidth = this.rightPanelWidth - 12;
 		int actionAreaHeight = 46;
-		int listHeight = Math.max(54, this.rightPanelHeight - actionAreaHeight - 16);
 
+		// =========================
+		// 1) SKINS TAB WIDGETS
+		// =========================
+		int skinListHeight = Math.max(54, this.rightPanelHeight - actionAreaHeight - 16);
 		this.skinListWidget = addRenderableWidget(new SkinListWidget(
 				innerX,
 				this.rightPanelY + 6,
 				innerWidth,
-				listHeight,
+				skinListHeight,
 				this.font,
 				selected -> {
-					this.previewEntry = selected;
+					this.previewSkinEntry = selected;
 					updateControlStates();
 				},
 				this::applySelectedSkin
 		));
 
-		String preferredSelection = this.previewEntry != null
-				? this.previewEntry.fileName()
+		String preferredSkin = this.previewSkinEntry != null
+				? this.previewSkinEntry.fileName()
 				: cfg.getSelectedSkinFile();
-		this.skinListWidget.setEntries(manager.getSkins(), preferredSelection);
-		this.previewEntry = this.skinListWidget.getSelectedEntry();
+		this.skinListWidget.setEntries(skinManager.getSkins(), preferredSkin);
+		this.previewSkinEntry = this.skinListWidget.getSelectedEntry();
 
-		int row1Y = this.rightPanelY + 10 + listHeight;
+		int row1Y = this.rightPanelY + 10 + skinListHeight;
 		int row2Y = row1Y + 22;
-		int halfGap = 4;
-		int thirdGap = 4;
+		int gap = 4;
 
-		int thirdW1 = (innerWidth - thirdGap * 2) / 3;
-		int thirdW2 = (innerWidth - thirdGap * 2) / 3;
-		int thirdW3 = innerWidth - thirdW1 - thirdW2 - thirdGap * 2;
+		int thirdW1 = (innerWidth - gap * 2) / 3;
+		int thirdW2 = (innerWidth - gap * 2) / 3;
+		int thirdW3 = innerWidth - thirdW1 - thirdW2 - gap * 2;
 
-		this.importButton = addRenderableWidget(Button.builder(
+		this.importSkinButton = addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.import"),
-						btn -> triggerImportDialog()
+						btn -> triggerSkinImportDialog()
 				)
 				.bounds(innerX, row1Y, thirdW1, 20)
 				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.import.tooltip")))
 				.build());
 
-		this.applyButton = addRenderableWidget(Button.builder(
+		this.applySkinButton = addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.apply"),
 						btn -> applySelectedSkin(this.skinListWidget.getSelectedEntry())
 				)
-				.bounds(innerX + thirdW1 + thirdGap, row1Y, thirdW2, 20)
+				.bounds(innerX + thirdW1 + gap, row1Y, thirdW2, 20)
 				.build());
 
-		this.deleteButton = addRenderableWidget(Button.builder(
+		this.deleteSkinButton = addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.delete"),
 						btn -> deleteSelectedSkin()
 				)
-				.bounds(innerX + thirdW1 + thirdW2 + thirdGap * 2, row1Y, thirdW3, 20)
+				.bounds(innerX + thirdW1 + thirdW2 + gap * 2, row1Y, thirdW3, 20)
 				.build());
 
-		int halfW1 = (innerWidth - halfGap) / 2;
-		int halfW2 = innerWidth - halfW1 - halfGap;
+		int halfW1 = (innerWidth - gap) / 2;
+		int halfW2 = innerWidth - halfW1 - gap;
 
 		this.modelToggleButton = addRenderableWidget(Button.builder(
 						getModelButtonLabel(),
@@ -198,12 +237,103 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.model.tooltip")))
 				.build());
 
-		this.resetVanillaButton = addRenderableWidget(Button.builder(
+		this.resetVanillaSkinButton = addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.reset_default"),
 						btn -> resetToDefaultSkin()
 				)
-				.bounds(innerX + halfW1 + halfGap, row2Y, halfW2, 20)
+				.bounds(innerX + halfW1 + gap, row2Y, halfW2, 20)
 				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.reset_default.tooltip")))
+				.build());
+
+		// =========================
+		// 2) CAPES TAB WIDGETS
+		// =========================
+		int filterBarHeight = 18;
+		int filterY = this.rightPanelY + 6;
+		int filterW1 = (innerWidth - gap * 2) / 3;
+		int filterW2 = (innerWidth - gap * 2) / 3;
+		int filterW3 = innerWidth - filterW1 - filterW2 - gap * 2;
+
+		this.filterAllCapesButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.filter.all"),
+						btn -> switchCapeFilter(CapeFilter.ALL)
+				)
+				.bounds(innerX, filterY, filterW1, filterBarHeight)
+				.build());
+
+		this.filterOfficialCapesButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.filter.official", capeManager.getOfficialCapes().size()),
+						btn -> switchCapeFilter(CapeFilter.OFFICIAL)
+				)
+				.bounds(innerX + filterW1 + gap, filterY, filterW2, filterBarHeight)
+				.build());
+
+		this.filterCustomCapesButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.filter.custom", capeManager.getCustomCapes().size()),
+						btn -> switchCapeFilter(CapeFilter.CUSTOM)
+				)
+				.bounds(innerX + filterW1 + filterW2 + gap * 2, filterY, filterW3, filterBarHeight)
+				.build());
+
+		int capeGridTop = filterY + filterBarHeight + 4;
+		int capeGridHeight = Math.max(54, row1Y - capeGridTop - 4);
+
+		this.capeGridWidget = addRenderableWidget(new CapeShowcaseGridWidget(
+				innerX,
+				capeGridTop,
+				innerWidth,
+				capeGridHeight,
+				this.font,
+				selected -> {
+					this.previewCapeEntry = selected;
+					if (selected != null) {
+						this.previewHideCape = false;
+					}
+					updateControlStates();
+				},
+				this::equipSelectedCape
+		));
+
+		String preferredCapeId = this.previewCapeEntry != null
+				? this.previewCapeEntry.id()
+				: cfg.getSelectedCapeId();
+		refreshCapeGridEntries(preferredCapeId);
+
+		this.uploadCapeButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.button.upload"),
+						btn -> triggerCapeUploadDialog()
+				)
+				.bounds(innerX, row1Y, thirdW1, 20)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.capes.button.upload.tooltip")))
+				.build());
+
+		this.equipCapeButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.button.equip"),
+						btn -> equipSelectedCape(this.capeGridWidget.getSelectedEntry())
+				)
+				.bounds(innerX + thirdW1 + gap, row1Y, thirdW2, 20)
+				.build());
+
+		this.unequipCapeButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.button.unequip"),
+						btn -> unequipCurrentCape()
+				)
+				.bounds(innerX + thirdW1 + thirdW2 + gap * 2, row1Y, thirdW3, 20)
+				.build());
+
+		this.capeOrElytraViewButton = addRenderableWidget(Button.builder(
+						getCapeOrElytraViewLabel(),
+						btn -> toggleCapeOrElytraPreview()
+				)
+				.bounds(innerX, row2Y, halfW1, 20)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.capes.button.view.tooltip")))
+				.build());
+
+		this.deleteCustomCapeButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.capes.button.delete_custom"),
+						btn -> deleteSelectedCustomCape()
+				)
+				.bounds(innerX + halfW1 + gap, row2Y, halfW2, 20)
 				.build());
 
 		// Bottom Bar: Done button
@@ -217,52 +347,149 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 	private void switchTab(CustomizationTab tab) {
 		this.activeTab = tab;
+		if (this.previewWidget != null) {
+			if (tab == CustomizationTab.CAPES) {
+				this.previewWidget.animateToShowcaseAngle(PlayerPreviewWidget.BACK_CAPE_SHOWCASE_YAW);
+			} else {
+				this.previewWidget.setElytraPreviewMode(false);
+				this.previewWidget.animateToShowcaseAngle(PlayerPreviewWidget.FRONT_SHOWCASE_YAW);
+			}
+		}
 		updateControlStates();
+	}
+
+	private void switchCapeFilter(CapeFilter filter) {
+		this.capeFilter = filter;
+		String currentId = this.capeGridWidget != null && this.capeGridWidget.getSelectedEntry() != null
+				? this.capeGridWidget.getSelectedEntry().id()
+				: ConfigManager.getInstance().getConfig().getSelectedCapeId();
+		refreshCapeGridEntries(currentId);
+		updateControlStates();
+	}
+
+	private void refreshCapeGridEntries(String preferredId) {
+		if (this.capeGridWidget == null) {
+			return;
+		}
+		CapeManager cm = CapeManager.getInstance();
+		List<CapeEntry> filtered = switch (this.capeFilter) {
+			case ALL -> cm.getAllCapes();
+			case OFFICIAL -> cm.getOfficialCapes();
+			case CUSTOM -> cm.getCustomCapes();
+		};
+		this.capeGridWidget.setEntries(filtered, preferredId);
+		this.previewCapeEntry = this.capeGridWidget.getSelectedEntry();
+		if (this.filterCustomCapesButton != null) {
+			this.filterCustomCapesButton.setMessage(
+					Component.translatable("gui.cgrknshdskins.capes.filter.custom", cm.getCustomCapes().size())
+			);
+		}
 	}
 
 	private void updateControlStates() {
 		boolean onSkinsTab = (this.activeTab == CustomizationTab.SKINS);
+		boolean onCapesTab = (this.activeTab == CustomizationTab.CAPES);
+		ModConfig cfg = ConfigManager.getInstance().getConfig();
 
 		if (this.skinsTabButton != null) {
-			this.skinsTabButton.active = (this.activeTab != CustomizationTab.SKINS);
+			this.skinsTabButton.active = !onSkinsTab;
 		}
 		if (this.capesTabButton != null) {
-			this.capesTabButton.active = (this.activeTab != CustomizationTab.CAPES);
+			this.capesTabButton.active = !onCapesTab;
+		}
+		if (this.chatHeadsToggleButton != null) {
+			this.chatHeadsToggleButton.setMessage(getChatHeadsButtonLabel());
 		}
 
+		// Skins tab visibility & state
 		if (this.skinListWidget != null) {
 			this.skinListWidget.setVisible(onSkinsTab);
 			this.skinListWidget.active = onSkinsTab;
 		}
-		if (this.importButton != null) {
-			this.importButton.setVisible(onSkinsTab);
-			this.importButton.active = onSkinsTab && !SkinFileImporter.isDialogOpen();
+		if (this.importSkinButton != null) {
+			this.importSkinButton.setVisible(onSkinsTab);
+			this.importSkinButton.active = onSkinsTab && !SkinFileImporter.isDialogOpen();
 		}
-
-		SkinEntry selected = this.skinListWidget != null ? this.skinListWidget.getSelectedEntry() : null;
-		ModConfig cfg = ConfigManager.getInstance().getConfig();
-		boolean alreadyEquipped = selected != null
+		SkinEntry selectedSkin = this.skinListWidget != null ? this.skinListWidget.getSelectedEntry() : null;
+		boolean skinAlreadyEquipped = selectedSkin != null
 				&& cfg.isSkinOverrideEnabled()
-				&& selected.fileName().equals(cfg.getSelectedSkinFile())
+				&& selectedSkin.fileName().equals(cfg.getSelectedSkinFile())
 				&& cfg.isSlimModel() == this.previewSlimModel;
 
-		if (this.applyButton != null) {
-			this.applyButton.setVisible(onSkinsTab);
-			this.applyButton.active = onSkinsTab && selected != null && !alreadyEquipped;
+		if (this.applySkinButton != null) {
+			this.applySkinButton.setVisible(onSkinsTab);
+			this.applySkinButton.active = onSkinsTab && selectedSkin != null && !skinAlreadyEquipped;
 		}
-		if (this.deleteButton != null) {
-			this.deleteButton.setVisible(onSkinsTab);
-			this.deleteButton.active = onSkinsTab && selected != null;
+		if (this.deleteSkinButton != null) {
+			this.deleteSkinButton.setVisible(onSkinsTab);
+			this.deleteSkinButton.active = onSkinsTab && selectedSkin != null;
 		}
 		if (this.modelToggleButton != null) {
 			this.modelToggleButton.setVisible(onSkinsTab);
 			this.modelToggleButton.active = onSkinsTab;
 			this.modelToggleButton.setMessage(getModelButtonLabel());
 		}
-		if (this.resetVanillaButton != null) {
-			this.resetVanillaButton.setVisible(onSkinsTab);
-			this.resetVanillaButton.active = onSkinsTab && cfg.isSkinOverrideEnabled();
+		if (this.resetVanillaSkinButton != null) {
+			this.resetVanillaSkinButton.setVisible(onSkinsTab);
+			this.resetVanillaSkinButton.active = onSkinsTab && cfg.isSkinOverrideEnabled();
 		}
+
+		// Capes tab visibility & state
+		if (this.filterAllCapesButton != null) {
+			this.filterAllCapesButton.setVisible(onCapesTab);
+			this.filterAllCapesButton.active = onCapesTab && this.capeFilter != CapeFilter.ALL;
+		}
+		if (this.filterOfficialCapesButton != null) {
+			this.filterOfficialCapesButton.setVisible(onCapesTab);
+			this.filterOfficialCapesButton.active = onCapesTab && this.capeFilter != CapeFilter.OFFICIAL;
+		}
+		if (this.filterCustomCapesButton != null) {
+			this.filterCustomCapesButton.setVisible(onCapesTab);
+			this.filterCustomCapesButton.active = onCapesTab && this.capeFilter != CapeFilter.CUSTOM;
+		}
+		if (this.capeGridWidget != null) {
+			this.capeGridWidget.setVisible(onCapesTab);
+			this.capeGridWidget.active = onCapesTab;
+		}
+		if (this.uploadCapeButton != null) {
+			this.uploadCapeButton.setVisible(onCapesTab);
+			this.uploadCapeButton.active = onCapesTab && !CapeManager.isDialogOpen();
+		}
+
+		CapeEntry selectedCape = this.capeGridWidget != null ? this.capeGridWidget.getSelectedEntry() : null;
+		boolean capeAlreadyEquipped = selectedCape != null && selectedCape.id().equals(cfg.getSelectedCapeId());
+
+		if (this.equipCapeButton != null) {
+			this.equipCapeButton.setVisible(onCapesTab);
+			this.equipCapeButton.active = onCapesTab && selectedCape != null && !capeAlreadyEquipped;
+		}
+		if (this.unequipCapeButton != null) {
+			this.unequipCapeButton.setVisible(onCapesTab);
+			this.unequipCapeButton.active = onCapesTab && !cfg.getSelectedCapeId().isEmpty();
+		}
+		if (this.capeOrElytraViewButton != null) {
+			this.capeOrElytraViewButton.setVisible(onCapesTab);
+			this.capeOrElytraViewButton.active = onCapesTab;
+			this.capeOrElytraViewButton.setMessage(getCapeOrElytraViewLabel());
+		}
+		if (this.deleteCustomCapeButton != null) {
+			this.deleteCustomCapeButton.setVisible(onCapesTab);
+			this.deleteCustomCapeButton.active = onCapesTab && selectedCape != null && !selectedCape.official();
+		}
+	}
+
+	private Component getChatHeadsButtonLabel() {
+		boolean on = ConfigManager.getInstance().getConfig().isShowChatHeads();
+		return Component.translatable(
+				on ? "gui.cgrknshdskins.button.chat_heads.on" : "gui.cgrknshdskins.button.chat_heads.off"
+		);
+	}
+
+	private void toggleChatHeads() {
+		ModConfig cfg = ConfigManager.getInstance().getConfig();
+		cfg.setShowChatHeads(!cfg.isShowChatHeads());
+		ConfigManager.getInstance().save();
+		updateControlStates();
 	}
 
 	private Component getModelButtonLabel() {
@@ -271,6 +498,21 @@ public final class SkinCustomizationGuiScreen extends Screen {
 						? "gui.cgrknshdskins.button.model.slim"
 						: "gui.cgrknshdskins.button.model.classic"
 		);
+	}
+
+	private Component getCapeOrElytraViewLabel() {
+		boolean elytra = this.previewWidget != null && this.previewWidget.isElytraPreviewMode();
+		return Component.translatable(
+				elytra ? "gui.cgrknshdskins.capes.button.view.elytra" : "gui.cgrknshdskins.capes.button.view.cape"
+		);
+	}
+
+	private void toggleCapeOrElytraPreview() {
+		if (this.previewWidget != null) {
+			this.previewWidget.setElytraPreviewMode(!this.previewWidget.isElytraPreviewMode());
+			this.previewWidget.animateToShowcaseAngle(PlayerPreviewWidget.BACK_CAPE_SHOWCASE_YAW);
+		}
+		updateControlStates();
 	}
 
 	private void toggleModelType() {
@@ -287,7 +529,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		updateControlStates();
 	}
 
-	private void triggerImportDialog() {
+	private void triggerSkinImportDialog() {
 		setStatus(Component.translatable("gui.cgrknshdskins.status.opening_dialog").getString(), VanillaUiDrawHelper.TEXT_GRAY);
 		updateControlStates();
 
@@ -307,7 +549,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 			manager.refreshSkins();
 			if (this.skinListWidget != null) {
 				this.skinListWidget.setEntries(manager.getSkins(), result.entry().fileName());
-				this.previewEntry = this.skinListWidget.getSelectedEntry();
+				this.previewSkinEntry = this.skinListWidget.getSelectedEntry();
 			}
 			setStatus(result.message(), VanillaUiDrawHelper.TEXT_GREEN);
 			updateControlStates();
@@ -347,7 +589,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		if (manager.deleteSkin(entry)) {
 			manager.refreshSkins();
 			this.skinListWidget.setEntries(manager.getSkins(), ConfigManager.getInstance().getConfig().getSelectedSkinFile());
-			this.previewEntry = this.skinListWidget.getSelectedEntry();
+			this.previewSkinEntry = this.skinListWidget.getSelectedEntry();
 			setStatus(
 					Component.translatable("gui.cgrknshdskins.status.deleted", entry.displayName()).getString(),
 					VanillaUiDrawHelper.TEXT_YELLOW
@@ -367,15 +609,126 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		updateControlStates();
 	}
 
+	private void triggerCapeUploadDialog() {
+		setStatus(Component.translatable("gui.cgrknshdskins.capes.status.opening_dialog").getString(), VanillaUiDrawHelper.TEXT_GRAY);
+		updateControlStates();
+
+		CapeManager.openNativeCapeUploadDialog(result -> {
+			if (result.cancelled()) {
+				setStatus("", VanillaUiDrawHelper.TEXT_GRAY);
+				updateControlStates();
+				return;
+			}
+			if (!result.success() || result.entry() == null) {
+				setStatus(result.message(), VanillaUiDrawHelper.TEXT_RED);
+				updateControlStates();
+				return;
+			}
+
+			CapeManager cm = CapeManager.getInstance();
+			cm.refreshCapes();
+			if (this.capeFilter == CapeFilter.OFFICIAL) {
+				this.capeFilter = CapeFilter.ALL;
+			}
+			refreshCapeGridEntries(result.entry().id());
+			this.previewHideCape = false;
+			setStatus(result.message(), VanillaUiDrawHelper.TEXT_GREEN);
+			updateControlStates();
+		});
+	}
+
+	private void equipSelectedCape(CapeEntry entry) {
+		if (entry == null) {
+			return;
+		}
+		this.previewHideCape = false;
+		if (CapeManager.getInstance().equipCape(entry)) {
+			setStatus(
+					Component.translatable("gui.cgrknshdskins.capes.status.equipped", entry.displayName()).getString(),
+					VanillaUiDrawHelper.TEXT_GREEN
+			);
+		} else {
+			setStatus(
+					Component.translatable("gui.cgrknshdskins.capes.status.equip_failed", entry.displayName()).getString(),
+					VanillaUiDrawHelper.TEXT_RED
+			);
+		}
+		updateControlStates();
+	}
+
+	private void unequipCurrentCape() {
+		CapeManager.getInstance().unequipCape();
+		this.previewHideCape = true;
+		setStatus(Component.translatable("gui.cgrknshdskins.capes.status.unequipped").getString(), VanillaUiDrawHelper.TEXT_YELLOW);
+		updateControlStates();
+	}
+
+	private void deleteSelectedCustomCape() {
+		if (this.capeGridWidget == null) {
+			return;
+		}
+		CapeEntry selected = this.capeGridWidget.getSelectedEntry();
+		if (selected == null || selected.official()) {
+			return;
+		}
+
+		CapeManager cm = CapeManager.getInstance();
+		if (cm.deleteCustomCape(selected)) {
+			cm.refreshCapes();
+			refreshCapeGridEntries(ConfigManager.getInstance().getConfig().getSelectedCapeId());
+			setStatus(
+					Component.translatable("gui.cgrknshdskins.status.deleted", selected.displayName()).getString(),
+					VanillaUiDrawHelper.TEXT_YELLOW
+			);
+		} else {
+			setStatus(
+					Component.translatable("gui.cgrknshdskins.status.delete_failed", selected.displayName()).getString(),
+					VanillaUiDrawHelper.TEXT_RED
+			);
+		}
+		updateControlStates();
+	}
+
 	@Override
 	public void onFilesDrop(List<Path> paths) {
 		if (paths == null || paths.isEmpty()) {
 			return;
 		}
+
+		if (this.activeTab == CustomizationTab.CAPES) {
+			int uploaded = 0;
+			String lastCapeId = null;
+			String lastErr = null;
+			for (Path path : paths) {
+				CapeManager.UploadResult res = CapeManager.importCustomCapePng(path);
+				if (res.success() && res.entry() != null) {
+					uploaded++;
+					lastCapeId = res.entry().id();
+				} else if (!res.cancelled()) {
+					lastErr = res.message();
+				}
+			}
+			if (uploaded > 0) {
+				CapeManager.getInstance().refreshCapes();
+				if (this.capeFilter == CapeFilter.OFFICIAL) {
+					this.capeFilter = CapeFilter.ALL;
+				}
+				refreshCapeGridEntries(lastCapeId);
+				this.previewHideCape = false;
+				setStatus(
+						Component.translatable("gui.cgrknshdskins.capes.status.dropped", uploaded).getString(),
+						VanillaUiDrawHelper.TEXT_GREEN
+				);
+			} else if (lastErr != null) {
+				setStatus(lastErr, VanillaUiDrawHelper.TEXT_RED);
+			}
+			updateControlStates();
+			return;
+		}
+
 		int importedCount = 0;
 		String lastImportedName = null;
 		String lastError = null;
-
 		for (Path path : paths) {
 			SkinFileImporter.ImportResult res = SkinFileImporter.importPngFile(path);
 			if (res.success() && res.entry() != null) {
@@ -391,7 +744,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 			manager.refreshSkins();
 			if (this.skinListWidget != null) {
 				this.skinListWidget.setEntries(manager.getSkins(), lastImportedName);
-				this.previewEntry = this.skinListWidget.getSelectedEntry();
+				this.previewSkinEntry = this.skinListWidget.getSelectedEntry();
 			}
 			setStatus(
 					Component.translatable("gui.cgrknshdskins.status.dropped", importedCount).getString(),
@@ -404,13 +757,27 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	}
 
 	private PlayerSkin supplyPreviewSkin() {
-		return HdSkinManager.getInstance().buildPreviewPlayerSkin(this.previewEntry, this.previewSlimModel);
+		CapeEntry capeForPreview = (this.activeTab == CustomizationTab.CAPES) ? this.previewCapeEntry : null;
+		return HdSkinManager.getInstance().buildPreviewPlayerSkin(
+				this.previewSkinEntry,
+				capeForPreview,
+				this.previewHideCape,
+				this.previewSlimModel
+		);
 	}
 
 	private String buildPreviewCaption() {
+		if (this.activeTab == CustomizationTab.CAPES) {
+			String modeTag = (this.previewWidget != null && this.previewWidget.isElytraPreviewMode()) ? "Elytra" : "Cape";
+			if (this.previewCapeEntry != null && !this.previewHideCape) {
+				return this.previewCapeEntry.displayName() + " [" + this.previewCapeEntry.effectiveBadge() + "] • " + modeTag;
+			}
+			return Component.translatable("gui.cgrknshdskins.capes.no_cape").getString();
+		}
+
 		String modelTag = this.previewSlimModel ? "Slim (3px)" : "Classic (4px)";
-		if (this.previewEntry != null) {
-			return this.previewEntry.displayName() + " [" + this.previewEntry.resolutionBadge() + "] • " + modelTag;
+		if (this.previewSkinEntry != null) {
+			return this.previewSkinEntry.displayName() + " [" + this.previewSkinEntry.resolutionBadge() + "] • " + modelTag;
 		}
 		return Component.translatable("gui.cgrknshdskins.preview.default_skin").getString() + " • " + modelTag;
 	}
@@ -435,7 +802,11 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 		// Left Panel Frame & Header
 		VanillaUiDrawHelper.drawVanillaPanel(graphics, this.leftPanelX, this.leftPanelY, this.leftPanelWidth, this.leftPanelHeight);
-		Component previewTitle = Component.translatable("gui.cgrknshdskins.preview.header");
+		Component previewTitle = Component.translatable(
+				this.activeTab == CustomizationTab.CAPES
+						? "gui.cgrknshdskins.preview.header_cape"
+						: "gui.cgrknshdskins.preview.header"
+		);
 		graphics.centeredText(this.font, previewTitle, this.leftPanelX + this.leftPanelWidth / 2, this.leftPanelY + 6, VanillaUiDrawHelper.TEXT_GRAY);
 
 		// Right Panel Frame
@@ -446,50 +817,24 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		graphics.fill(0, footerTop, this.width, this.height, 0xA8080808);
 		graphics.fill(0, footerTop, this.width, footerTop + 1, VanillaUiDrawHelper.COLOR_BEVEL_MID);
 
+		String defaultHintKey = this.activeTab == CustomizationTab.CAPES
+				? "gui.cgrknshdskins.capes.footer.hint"
+				: "gui.cgrknshdskins.footer.hint";
 		String footerInfo = !this.statusMessage.isEmpty()
 				? this.statusMessage
-				: Component.translatable("gui.cgrknshdskins.footer.hint").getString();
+				: Component.translatable(defaultHintKey).getString();
 		int footerColor = !this.statusMessage.isEmpty() ? this.statusColor : VanillaUiDrawHelper.TEXT_DARK_GRAY;
 		String clippedFooter = this.font.plainSubstrByWidth(footerInfo, Math.max(60, contentWidth - 106));
 		graphics.text(this.font, clippedFooter, contentLeft, footerTop + 10, footerColor, true);
 
-		// Render child widgets (3D preview, tabs, skin list, buttons)
+		// Render child widgets
 		super.extractRenderState(graphics);
 
-		// Active tab indicator accent connecting the active tab button to the right panel
+		// Active tab connector highlight
 		Button currentTabBtn = this.activeTab == CustomizationTab.SKINS ? this.skinsTabButton : this.capesTabButton;
 		if (currentTabBtn != null) {
 			graphics.fill(currentTabBtn.getX() + 1, currentTabBtn.getBottom(), currentTabBtn.getRight() - 1, this.rightPanelY + 2, 0xFFE0E0E0);
 		}
-
-		// Capes Tab Placeholder Content ("Coming Soon")
-		if (this.activeTab == CustomizationTab.CAPES) {
-			renderCapesComingSoonPanel(graphics);
-		}
-	}
-
-	private void renderCapesComingSoonPanel(GuiGraphicsExtractor graphics) {
-		int boxX = this.rightPanelX + 6;
-		int boxY = this.rightPanelY + 6;
-		int boxW = this.rightPanelWidth - 12;
-		int boxH = this.rightPanelHeight - 12;
-
-		VanillaUiDrawHelper.drawSunkenBox(graphics, boxX, boxY, boxW, boxH);
-
-		int centerX = boxX + boxW / 2;
-		int centerY = boxY + boxH / 2 - 22;
-
-		Component badge = Component.translatable("gui.cgrknshdskins.capes.coming_soon_title");
-		Component desc1 = Component.translatable("gui.cgrknshdskins.capes.coming_soon_line1");
-		Component desc2 = Component.translatable("gui.cgrknshdskins.capes.coming_soon_line2");
-
-		int registeredCapes = CosmeticRegistry.getInstance().getByType(CosmeticType.CAPE).size();
-		Component registryStatus = Component.translatable("gui.cgrknshdskins.capes.registry_ready", registeredCapes);
-
-		graphics.centeredText(this.font, badge, centerX, centerY, VanillaUiDrawHelper.TEXT_YELLOW);
-		graphics.centeredText(this.font, desc1, centerX, centerY + 16, VanillaUiDrawHelper.TEXT_GRAY);
-		graphics.centeredText(this.font, desc2, centerX, centerY + 28, VanillaUiDrawHelper.TEXT_GRAY);
-		graphics.centeredText(this.font, registryStatus, centerX, centerY + 46, VanillaUiDrawHelper.TEXT_DARK_GRAY);
 	}
 
 	@Override
@@ -509,8 +854,8 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	@Override
 	public void removed() {
 		super.removed();
-		// Free GUI-only preview textures so gameplay holds only the single active player HD skin in VRAM.
 		HdSkinManager.getInstance().releasePreviewTextures();
+		CapeManager.getInstance().releasePreviewTextures();
 	}
 
 	@Override

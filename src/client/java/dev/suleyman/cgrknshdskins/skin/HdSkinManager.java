@@ -1,6 +1,8 @@
 package dev.suleyman.cgrknshdskins.skin;
 
 import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
+import dev.suleyman.cgrknshdskins.cape.CapeEntry;
+import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.cosmetic.CosmeticRegistry;
@@ -255,7 +257,7 @@ public final class HdSkinManager {
 		this.previewTextures.clear();
 	}
 
-	public PlayerSkin buildPreviewPlayerSkin(SkinEntry previewEntry, boolean slimModel) {
+	public PlayerSkin buildPreviewPlayerSkin(SkinEntry previewEntry, CapeEntry previewCapeEntry, boolean forceHideCape, boolean slimModel) {
 		Minecraft mc = Minecraft.getInstance();
 		UUID uuid = mc.getUser() != null ? mc.getUser().getProfileId() : UUID.randomUUID();
 		PlayerSkin baseSkin = mc.player != null ? mc.player.getSkin() : DefaultPlayerSkin.get(uuid);
@@ -270,11 +272,33 @@ public final class HdSkinManager {
 			}
 		}
 
-		ClientAsset.Texture capeAsset = CosmeticRegistry.getInstance()
-				.resolveActiveCapeTexture()
-				.orElse(baseSkin.cape());
+		ClientAsset.Texture capeAsset;
+		ClientAsset.Texture elytraAsset = baseSkin.elytra();
+		if (forceHideCape) {
+			capeAsset = null;
+			elytraAsset = null;
+		} else if (previewCapeEntry != null) {
+			Optional<Identifier> capePreviewTex = CapeManager.getInstance().getOrRequestPreviewTexture(previewCapeEntry);
+			if (capePreviewTex.isPresent()) {
+				Identifier cId = capePreviewTex.get();
+				capeAsset = new ClientAsset.ResourceTexture(cId, cId);
+				elytraAsset = null; // Let Elytra inherit our previewed cape texture cleanly!
+			} else {
+				capeAsset = CosmeticRegistry.getInstance().resolveActiveCapeTexture().orElse(baseSkin.cape());
+			}
+		} else {
+			Optional<ClientAsset.Texture> activeCustomCape = CosmeticRegistry.getInstance().resolveActiveCapeTexture();
+			capeAsset = activeCustomCape.orElse(baseSkin.cape());
+			if (activeCustomCape.isPresent()) {
+				elytraAsset = null;
+			}
+		}
 
-		return new PlayerSkin(bodyAsset, capeAsset, baseSkin.elytra(), modelType, true);
+		return new PlayerSkin(bodyAsset, capeAsset, elytraAsset, modelType, true);
+	}
+
+	public synchronized void onCosmeticUpdated() {
+		invalidateResolvedSkinCache();
 	}
 
 	public synchronized PlayerSkin resolveLocalPlayerSkin(PlayerSkin vanillaSkin) {
@@ -284,6 +308,7 @@ public final class HdSkinManager {
 
 		ModConfig cfg = ConfigManager.getInstance().getConfig();
 		ensureActiveTextureLoadedOnRenderThread(cfg);
+		CapeManager.getInstance().ensureActiveCapeLoadedOnRenderThread();
 
 		Optional<ClientAsset.Texture> customCape = CosmeticRegistry.getInstance().resolveActiveCapeTexture();
 		boolean hasActiveSkin = cfg.isSkinOverrideEnabled() && this.activeBodyTexture != null;
@@ -294,6 +319,8 @@ public final class HdSkinManager {
 
 		ClientAsset.Texture body = hasActiveSkin ? this.activeBodyTexture : vanillaSkin.body();
 		ClientAsset.Texture cape = customCape.orElse(vanillaSkin.cape());
+		// When a custom/official mod cape is active, clear vanillaSkin.elytra() so WingsLayer uses the equipped cape texture on Elytras too
+		ClientAsset.Texture elytra = customCape.isPresent() ? null : vanillaSkin.elytra();
 		PlayerModelType model = hasActiveSkin
 				? (cfg.isSlimModel() ? PlayerModelType.SLIM : PlayerModelType.WIDE)
 				: vanillaSkin.model();
@@ -310,7 +337,7 @@ public final class HdSkinManager {
 		this.cachedBodyAsset = body;
 		this.cachedCapeAsset = cape;
 		this.cachedModelType = model;
-		this.cachedResolvedSkin = new PlayerSkin(body, cape, vanillaSkin.elytra(), model, true);
+		this.cachedResolvedSkin = new PlayerSkin(body, cape, elytra, model, true);
 		return this.cachedResolvedSkin;
 	}
 
