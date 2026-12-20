@@ -1,0 +1,24 @@
+{
+	"required": true,
+	"package": "dev.suleyman.cgrknshdskins.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"HttpTextureMixin",
+		"AbstractClientPlayerMixin",
+		"PlayerInfoMixin",
+		"LivingEntityRendererMixin",
+		"LivingEntityRendererAccessor",
+		"PlayerRendererMixin",
+		"ElytraLayerMixin",
+		"PlayerTabOverlayMixin",
+		"ChatListenerMixin",
+		"ChatComponentMixin",
+		"GuiGraphicsChatHeadMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

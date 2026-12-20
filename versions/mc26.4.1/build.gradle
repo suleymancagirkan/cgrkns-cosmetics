@@ -1,0 +1,61 @@
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+base {
+	archivesName = rootProject.archives_base_name
+}
+
+version = "${rootProject.version}+mc26.4-26.4.1"
+group = rootProject.group
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"cgrknshdskins" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+			sourceSet project(":common").sourceSets.main
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:26.4.1"
+	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:0.170.0+26.4.1"
+
+	implementation project(":common")
+	clientImplementation project(":common")
+}
+
+processResources {
+	def modVersion = project.version
+	inputs.property "version", modVersion
+
+	from(project(":common").sourceSets.main.resources)
+
+	filesMatching("fabric.mod.json") {
+		expand "version": modVersion
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = "UTF-8"
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	from(project(":common").sourceSets.main.output)
+	from(rootProject.file("LICENSE")) {
+		rename { "${it}_${rootProject.archives_base_name}" }
+	}
+}

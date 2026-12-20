@@ -9,5 +9,12 @@ pluginManagement {
 	}
 }
 
-// Should match your modid
 rootProject.name = 'cgrknshdskins'
+
+include(':common')
+include(':versions:mc1.21.1')
+include(':versions:mc1.21.4')
+include(':versions:mc1.21.8')
+include(':versions:mc1.21.11')
+include(':versions:mc26.3')
+include(':versions:mc26.4.1')

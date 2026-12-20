@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "cgrknshdskins",
+	"version": "${version}",
+	"name": "Cgrkn's Cosmetics",
+	"description": "Client-side HD Skins (up to 2048x2048), 36 Official & Custom HD Capes, 3D Customizable Wings, Photo Studio, Chat Heads & R2 Sync.",
+	"authors": [
+		"Suleyman"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/"
+	},
+	"license": "Apache-2.0",
+	"icon": "assets/cgrknshdskins/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.suleyman.cgrknshdskins.client.CgrknSHdSkinsClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "cgrknshdskins.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": ">=1.21.2 <=1.21.4",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
