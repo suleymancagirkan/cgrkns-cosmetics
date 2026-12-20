@@ -1,5 +1,6 @@
 package dev.suleyman.cgrknshdskins.client.gui;
 
+import dev.suleyman.cgrknshdskins.client.render.AvatarRenderStateWingExt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
@@ -40,6 +41,7 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 	private final Font font;
 	private final Supplier<PlayerSkin> skinSupplier;
 	private final Supplier<String> captionSupplier;
+	private Supplier<String> wingIdSupplier = () -> "";
 
 	private float rotationX = DEFAULT_ROTATION_X;
 	private float rotationY = FRONT_SHOWCASE_YAW;
@@ -77,6 +79,10 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 
 	public void setElytraPreviewMode(boolean elytraPreviewMode) {
 		this.elytraPreviewMode = elytraPreviewMode;
+	}
+
+	public void setWingIdSupplier(Supplier<String> wingIdSupplier) {
+		this.wingIdSupplier = wingIdSupplier != null ? wingIdSupplier : () -> "";
 	}
 
 	@Override
@@ -198,6 +204,9 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 		} else {
 			state.chestEquipment = ItemStack.EMPTY;
 		}
+
+		String previewWingId = this.wingIdSupplier != null ? this.wingIdSupplier.get() : "";
+		((AvatarRenderStateWingExt) state).cgrknshdskins$setWingId(previewWingId);
 
 		return state;
 	}

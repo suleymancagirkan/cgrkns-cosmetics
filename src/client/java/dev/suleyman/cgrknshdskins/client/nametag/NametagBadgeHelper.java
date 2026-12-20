@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Provides 3rd-person local player nametag visibility and prepends the custom 16x16 pixel-art
- * Cgrkn's Cosmetics Royal Crown & Diamond emblem (\uE001 in cgrknshdskins:badge font) next to
+ * Cgrkn's Cosmetics 4-pointed blue star emblem (\uE001 in cgrknshdskins:badge font) next to
  * the nametags and tab-list names of all players using Cgrkn's Cosmetics.
  */
 public final class NametagBadgeHelper {

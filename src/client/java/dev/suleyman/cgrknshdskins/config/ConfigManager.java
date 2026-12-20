@@ -24,8 +24,10 @@ public final class ConfigManager {
 	private final Path skinsDir;
 	private final Path customCapesDir;
 	private final Path capesCacheDir;
+	private final Path customWingsDir;
 	private final Path syncSkinsCacheDir;
 	private final Path syncCapesCacheDir;
+	private final Path syncWingsCacheDir;
 	private final Path syncTokenFile;
 	private final Path configFile;
 	private ModConfig config = new ModConfig();
@@ -36,8 +38,10 @@ public final class ConfigManager {
 		this.skinsDir = this.modConfigDir.resolve("skins");
 		this.customCapesDir = this.modConfigDir.resolve("capes").resolve("custom");
 		this.capesCacheDir = this.modConfigDir.resolve("capes").resolve("cache");
+		this.customWingsDir = this.modConfigDir.resolve("wings").resolve("custom");
 		this.syncSkinsCacheDir = this.modConfigDir.resolve("sync_cache").resolve("skins");
 		this.syncCapesCacheDir = this.modConfigDir.resolve("sync_cache").resolve("capes");
+		this.syncWingsCacheDir = this.modConfigDir.resolve("sync_cache").resolve("wings");
 		this.syncTokenFile = this.modConfigDir.resolve("sync_token.key");
 		this.configFile = this.modConfigDir.resolve("config.json");
 	}
@@ -57,8 +61,10 @@ public final class ConfigManager {
 			Files.createDirectories(this.skinsDir);
 			Files.createDirectories(this.customCapesDir);
 			Files.createDirectories(this.capesCacheDir);
+			Files.createDirectories(this.customWingsDir);
 			Files.createDirectories(this.syncSkinsCacheDir);
 			Files.createDirectories(this.syncCapesCacheDir);
+			Files.createDirectories(this.syncWingsCacheDir);
 		} catch (IOException e) {
 			CgrknSHdSkins.LOGGER.error("Failed to create config/skins/capes directories at {}", this.modConfigDir, e);
 		}
@@ -122,12 +128,20 @@ public final class ConfigManager {
 		return this.capesCacheDir;
 	}
 
+	public Path getWingsCustomDirectory() {
+		return this.customWingsDir;
+	}
+
 	public Path getSyncSkinsCacheDir() {
 		return this.syncSkinsCacheDir;
 	}
 
 	public Path getSyncCapesCacheDir() {
 		return this.syncCapesCacheDir;
+	}
+
+	public Path getSyncWingsCacheDir() {
+		return this.syncWingsCacheDir;
 	}
 
 	public synchronized String getOrCreateSyncWriteToken() {

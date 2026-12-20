@@ -14,6 +14,7 @@ import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.skin.HdSkinTextureLoader;
 import dev.suleyman.cgrknshdskins.skin.SkinEntry;
+import dev.suleyman.cgrknshdskins.wing.WingManager;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -168,6 +169,50 @@ public final class CloudflareSyncManager {
 		return state != null && state.manifest != null && state.manifest.modUser;
 	}
 
+	public void notifyLocalCosmeticsChanged() {
+		publishLocalCosmeticsAsync();
+	}
+
+	public String getRemoteWingId(UUID uuid) {
+		if (uuid == null || !ConfigManager.getInstance().getConfig().isMultiplayerSyncEnabled()) {
+			return "";
+		}
+		RemotePlayerState state = this.remotePlayers.get(uuid);
+		if (state == null || state.manifest == null || state.manifest.wingId == null) {
+			return "";
+		}
+		String wingId = state.manifest.wingId.trim();
+		if (wingId.isEmpty()) {
+			return "";
+		}
+		if (wingId.startsWith("preset:")) {
+			return wingId;
+		}
+		if (wingId.startsWith("remote:")) {
+			String sha = wingId.substring("remote:".length()).trim().toLowerCase(java.util.Locale.ROOT);
+			if (sha.length() != 64) {
+				return "";
+			}
+			if (WingManager.getInstance().resolveWingTexture(wingId) != null) {
+				return wingId;
+			}
+			Path cachedWing = ConfigManager.getInstance().getSyncWingsCacheDir().resolve(sha + ".png");
+			if (Files.isRegularFile(cachedWing)) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc != null && mc.isSameThread()) {
+					try {
+						WingManager.getInstance().registerRemoteWingTexture(sha, Files.readAllBytes(cachedWing));
+						return wingId;
+					} catch (IOException ignored) {
+					}
+				}
+			} else {
+				downloadRemoteAssetAsync("wings", sha, cachedWing);
+			}
+		}
+		return "";
+	}
+
 	/**
 	 * Resolves a remote player's synced HD skin, Classic/Slim arm model, and official/custom HD cape.
 	 */
@@ -264,6 +309,19 @@ public final class CloudflareSyncManager {
 					}
 				}
 
+				String syncWingId = "";
+				String selectedWingId = WingManager.getInstance().getSelectedWingId();
+				if (selectedWingId.startsWith("preset:")) {
+					syncWingId = selectedWingId;
+				} else if (selectedWingId.startsWith("custom:")) {
+					byte[] wingBytes = WingManager.getInstance().readSelectedCustomWingBytes();
+					if (wingBytes != null && wingBytes.length >= 24) {
+						String wingHash = sha256Hex(wingBytes);
+						uploadAssetIfMissing(baseUrl, writeToken, "wings", wingHash, wingBytes);
+						syncWingId = "remote:" + wingHash;
+					}
+				}
+
 				SyncProfileManifest manifest = new SyncProfileManifest();
 				manifest.uuid = localUuid.toString();
 				manifest.username = localUsername == null ? "" : localUsername;
@@ -273,7 +331,7 @@ public final class CloudflareSyncManager {
 				manifest.capeType = capeType;
 				manifest.officialCapeId = officialCapeId;
 				manifest.capeHash = capeHash;
-				manifest.wingId = cfg.getExtraCosmetics().getOrDefault("wing", "");
+				manifest.wingId = syncWingId;
 				manifest.updatedAt = System.currentTimeMillis();
 
 				HttpRequest putProfile = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/profiles/" + localUuid))

@@ -4,7 +4,8 @@ import net.minecraft.network.chat.Component;
 
 public enum CustomizationTab {
 	SKINS("gui.cgrknshdskins.tab.skins"),
-	CAPES("gui.cgrknshdskins.tab.capes");
+	CAPES("gui.cgrknshdskins.tab.capes"),
+	WINGS("gui.cgrknshdskins.tab.wings");
 
 	private final Component title;
 

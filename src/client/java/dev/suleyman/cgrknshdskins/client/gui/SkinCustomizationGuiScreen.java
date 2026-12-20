@@ -9,6 +9,8 @@ import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.skin.SkinEntry;
 import dev.suleyman.cgrknshdskins.skin.SkinFileImporter;
+import dev.suleyman.cgrknshdskins.wing.WingEntry;
+import dev.suleyman.cgrknshdskins.wing.WingManager;
 import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -55,6 +57,8 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private SkinEntry previewSkinEntry;
 	private CapeEntry previewCapeEntry;
 	private boolean previewHideCape = false;
+	private WingEntry previewWingEntry;
+	private boolean previewHideWing = false;
 
 	private String statusMessage = "";
 	private int statusColor = VanillaUiDrawHelper.TEXT_GRAY;
@@ -74,6 +78,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private PlayerPreviewWidget previewWidget;
 	private Button skinsTabButton;
 	private Button capesTabButton;
+	private Button wingsTabButton;
 	private Button chatHeadsToggleButton;
 
 	// Skins tab widgets
@@ -95,6 +100,13 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private Button deleteCustomCapeButton;
 	private Button capeOrElytraViewButton;
 
+	// Wings tab widgets
+	private WingShowcaseGridWidget wingGridWidget;
+	private Button uploadWingButton;
+	private Button equipWingButton;
+	private Button unequipWingButton;
+	private Button deleteWingButton;
+
 	public SkinCustomizationGuiScreen(Screen parent) {
 		super(Component.translatable("gui.cgrknshdskins.title"));
 		this.parent = parent;
@@ -108,6 +120,9 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 		CapeManager capeManager = CapeManager.getInstance();
 		capeManager.refreshCapes();
+
+		WingManager wingManager = WingManager.getInstance();
+		wingManager.reloadCustomWings();
 
 		ModConfig cfg = ConfigManager.getInstance().getConfig();
 		this.previewSlimModel = cfg.isSlimModel();
@@ -147,19 +162,20 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				this::supplyPreviewSkin,
 				this::buildPreviewCaption
 		));
-		if (this.activeTab == CustomizationTab.CAPES) {
+		this.previewWidget.setWingIdSupplier(this::supplyPreviewWingId);
+		if (this.activeTab == CustomizationTab.CAPES || this.activeTab == CustomizationTab.WINGS) {
 			this.previewWidget.resetRotation(true);
 		}
 
 		addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.reset_pose"),
-						btn -> this.previewWidget.resetRotation(this.activeTab == CustomizationTab.CAPES)
+						btn -> this.previewWidget.resetRotation(this.activeTab == CustomizationTab.CAPES || this.activeTab == CustomizationTab.WINGS)
 				)
 				.bounds(this.leftPanelX + 6, this.leftPanelY + this.leftPanelHeight - 24, this.leftPanelWidth - 12, 18)
 				.build());
 
-		// Right Panel Tabs: Skins | Capes
-		int tabWidth = 82;
+		// Right Panel Tabs: Skins | Capes | Wings
+		int tabWidth = 76;
 		this.skinsTabButton = addRenderableWidget(Button.builder(
 						CustomizationTab.SKINS.title(),
 						btn -> switchTab(CustomizationTab.SKINS)
@@ -172,6 +188,13 @@ public final class SkinCustomizationGuiScreen extends Screen {
 						btn -> switchTab(CustomizationTab.CAPES)
 				)
 				.bounds(this.rightPanelX + tabWidth + 4, contentTop, tabWidth, TAB_HEIGHT)
+				.build());
+
+		this.wingsTabButton = addRenderableWidget(Button.builder(
+						CustomizationTab.WINGS.title(),
+						btn -> switchTab(CustomizationTab.WINGS)
+				)
+				.bounds(this.rightPanelX + (tabWidth + 4) * 2, contentTop, tabWidth, TAB_HEIGHT)
 				.build());
 
 		int innerX = this.rightPanelX + 6;
@@ -341,6 +364,61 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				.bounds(innerX + halfW1 + gap, row2Y, halfW2, 20)
 				.build());
 
+		// =========================
+		// 3) WINGS TAB WIDGETS
+		// =========================
+		int wingGridHeight = Math.max(54, row1Y - (this.rightPanelY + 6) - 4);
+		this.wingGridWidget = addRenderableWidget(new WingShowcaseGridWidget(
+				innerX,
+				this.rightPanelY + 6,
+				innerWidth,
+				wingGridHeight,
+				this.font,
+				selected -> {
+					this.previewWingEntry = selected;
+					if (selected != null) {
+						this.previewHideWing = false;
+					}
+					updateControlStates();
+				},
+				this::equipSelectedWing
+		));
+
+		String preferredWingId = this.previewWingEntry != null
+				? this.previewWingEntry.id()
+				: cfg.getSelectedWingId();
+		this.wingGridWidget.setEntries(wingManager.getAllWings(), preferredWingId);
+		this.previewWingEntry = this.wingGridWidget.getSelectedEntry();
+
+		this.uploadWingButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.wings.button.upload"),
+						btn -> triggerWingUploadDialog()
+				)
+				.bounds(innerX, row1Y, halfW1, 20)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.wings.button.upload.tooltip")))
+				.build());
+
+		this.equipWingButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.wings.button.equip"),
+						btn -> equipSelectedWing(this.wingGridWidget.getSelectedEntry())
+				)
+				.bounds(innerX + halfW1 + gap, row1Y, halfW2, 20)
+				.build());
+
+		this.unequipWingButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.wings.button.unequip"),
+						btn -> unequipCurrentWing()
+				)
+				.bounds(innerX, row2Y, halfW1, 20)
+				.build());
+
+		this.deleteWingButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.wings.button.delete_custom"),
+						btn -> deleteSelectedCustomWing()
+				)
+				.bounds(innerX + halfW1 + gap, row2Y, halfW2, 20)
+				.build());
+
 		// Bottom Bar: Done button
 		int doneWidth = 96;
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, btn -> onClose())
@@ -353,7 +431,10 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private void switchTab(CustomizationTab tab) {
 		this.activeTab = tab;
 		if (this.previewWidget != null) {
-			if (tab == CustomizationTab.CAPES) {
+			if (tab == CustomizationTab.CAPES || tab == CustomizationTab.WINGS) {
+				if (tab == CustomizationTab.WINGS) {
+					this.previewWidget.setElytraPreviewMode(false);
+				}
 				this.previewWidget.animateToShowcaseAngle(PlayerPreviewWidget.BACK_CAPE_SHOWCASE_YAW);
 			} else {
 				this.previewWidget.setElytraPreviewMode(false);
@@ -394,6 +475,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private void updateControlStates() {
 		boolean onSkinsTab = (this.activeTab == CustomizationTab.SKINS);
 		boolean onCapesTab = (this.activeTab == CustomizationTab.CAPES);
+		boolean onWingsTab = (this.activeTab == CustomizationTab.WINGS);
 		ModConfig cfg = ConfigManager.getInstance().getConfig();
 
 		if (this.skinsTabButton != null) {
@@ -401,6 +483,9 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		}
 		if (this.capesTabButton != null) {
 			this.capesTabButton.active = !onCapesTab;
+		}
+		if (this.wingsTabButton != null) {
+			this.wingsTabButton.active = !onWingsTab;
 		}
 
 		// Skins tab visibility & state
@@ -477,6 +562,30 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		if (this.deleteCustomCapeButton != null) {
 			this.deleteCustomCapeButton.setVisible(onCapesTab);
 			this.deleteCustomCapeButton.active = onCapesTab && selectedCape != null && !selectedCape.official();
+		}
+
+		// Wings tab visibility & state
+		if (this.wingGridWidget != null) {
+			this.wingGridWidget.setVisible(onWingsTab);
+			this.wingGridWidget.active = onWingsTab;
+		}
+		if (this.uploadWingButton != null) {
+			this.uploadWingButton.setVisible(onWingsTab);
+			this.uploadWingButton.active = onWingsTab;
+		}
+		WingEntry selectedWing = this.wingGridWidget != null ? this.wingGridWidget.getSelectedEntry() : null;
+		boolean wingAlreadyEquipped = selectedWing != null && selectedWing.id().equals(cfg.getSelectedWingId());
+		if (this.equipWingButton != null) {
+			this.equipWingButton.setVisible(onWingsTab);
+			this.equipWingButton.active = onWingsTab && selectedWing != null && !wingAlreadyEquipped;
+		}
+		if (this.unequipWingButton != null) {
+			this.unequipWingButton.setVisible(onWingsTab);
+			this.unequipWingButton.active = onWingsTab && !cfg.getSelectedWingId().isEmpty();
+		}
+		if (this.deleteWingButton != null) {
+			this.deleteWingButton.setVisible(onWingsTab);
+			this.deleteWingButton.active = onWingsTab && selectedWing != null && selectedWing.isCustom();
 		}
 	}
 
@@ -697,6 +806,34 @@ public final class SkinCustomizationGuiScreen extends Screen {
 			return;
 		}
 
+		if (this.activeTab == CustomizationTab.WINGS) {
+			int uploaded = 0;
+			String lastWingId = null;
+			String lastErr = null;
+			for (Path path : paths) {
+				WingManager.UploadResult res = WingManager.getInstance().importCustomWing(path);
+				if (res.success() && res.entry() != null) {
+					uploaded++;
+					lastWingId = res.entry().id();
+				} else if (!res.cancelled()) {
+					lastErr = res.message();
+				}
+			}
+			if (uploaded > 0) {
+				this.wingGridWidget.setEntries(WingManager.getInstance().getAllWings(), lastWingId);
+				this.previewWingEntry = this.wingGridWidget.getSelectedEntry();
+				this.previewHideWing = false;
+				setStatus(
+						Component.translatable("gui.cgrknshdskins.wings.status.dropped", uploaded).getString(),
+						VanillaUiDrawHelper.TEXT_GREEN
+				);
+			} else if (lastErr != null) {
+				setStatus(lastErr, VanillaUiDrawHelper.TEXT_RED);
+			}
+			updateControlStates();
+			return;
+		}
+
 		if (this.activeTab == CustomizationTab.CAPES) {
 			int uploaded = 0;
 			String lastCapeId = null;
@@ -758,6 +895,74 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		updateControlStates();
 	}
 
+	private String supplyPreviewWingId() {
+		if (this.activeTab == CustomizationTab.WINGS) {
+			if (this.previewHideWing || this.previewWingEntry == null) {
+				return "";
+			}
+			return this.previewWingEntry.id();
+		}
+		return WingManager.getInstance().getSelectedWingId();
+	}
+
+	private void triggerWingUploadDialog() {
+		setStatus(Component.translatable("gui.cgrknshdskins.status.opening_dialog").getString(), VanillaUiDrawHelper.TEXT_GRAY);
+		updateControlStates();
+
+		WingManager.getInstance().selectAndImportWingAsync(result -> {
+			if (result.cancelled()) {
+				setStatus("", VanillaUiDrawHelper.TEXT_GRAY);
+			} else if (result.success() && result.entry() != null) {
+				this.wingGridWidget.setEntries(WingManager.getInstance().getAllWings(), result.entry().id());
+				this.previewWingEntry = this.wingGridWidget.getSelectedEntry();
+				this.previewHideWing = false;
+				setStatus(
+						Component.translatable("gui.cgrknshdskins.wings.status.equipped", result.entry().displayName()).getString(),
+						VanillaUiDrawHelper.TEXT_GREEN
+				);
+			} else {
+				setStatus(result.message(), VanillaUiDrawHelper.TEXT_RED);
+			}
+			updateControlStates();
+		});
+	}
+
+	private void equipSelectedWing(WingEntry entry) {
+		if (entry == null) {
+			return;
+		}
+		WingManager.getInstance().selectWing(entry.id());
+		this.previewHideWing = false;
+		setStatus(
+				Component.translatable("gui.cgrknshdskins.wings.status.equipped", entry.displayName()).getString(),
+				VanillaUiDrawHelper.TEXT_GREEN
+		);
+		updateControlStates();
+	}
+
+	private void unequipCurrentWing() {
+		WingManager.getInstance().clearSelectedWing();
+		this.previewHideWing = true;
+		setStatus(Component.translatable("gui.cgrknshdskins.wings.status.unequipped").getString(), VanillaUiDrawHelper.TEXT_YELLOW);
+		updateControlStates();
+	}
+
+	private void deleteSelectedCustomWing() {
+		WingEntry selected = this.wingGridWidget != null ? this.wingGridWidget.getSelectedEntry() : null;
+		if (selected == null || !selected.isCustom()) {
+			return;
+		}
+		if (WingManager.getInstance().deleteCustomWing(selected.id())) {
+			this.wingGridWidget.setEntries(WingManager.getInstance().getAllWings(), WingManager.getInstance().getSelectedWingId());
+			this.previewWingEntry = this.wingGridWidget.getSelectedEntry();
+			setStatus(
+					Component.translatable("gui.cgrknshdskins.wings.status.deleted", selected.displayName()).getString(),
+					VanillaUiDrawHelper.TEXT_YELLOW
+			);
+		}
+		updateControlStates();
+	}
+
 	private PlayerSkin supplyPreviewSkin() {
 		CapeEntry capeForPreview = (this.activeTab == CustomizationTab.CAPES) ? this.previewCapeEntry : null;
 		return HdSkinManager.getInstance().buildPreviewPlayerSkin(
@@ -769,6 +974,12 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	}
 
 	private String buildPreviewCaption() {
+		if (this.activeTab == CustomizationTab.WINGS) {
+			if (this.previewWingEntry != null && !this.previewHideWing) {
+				return this.previewWingEntry.displayName() + " • 3D";
+			}
+			return Component.translatable("gui.cgrknshdskins.wings.no_wing").getString();
+		}
 		if (this.activeTab == CustomizationTab.CAPES) {
 			String modeTag = (this.previewWidget != null && this.previewWidget.isElytraPreviewMode()) ? "Elytra" : "Cape";
 			if (this.previewCapeEntry != null && !this.previewHideCape) {
@@ -819,11 +1030,12 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 		// Left Panel Frame & Header
 		VanillaUiDrawHelper.drawVanillaPanel(graphics, this.leftPanelX, this.leftPanelY, this.leftPanelWidth, this.leftPanelHeight);
-		Component previewTitle = Component.translatable(
-				this.activeTab == CustomizationTab.CAPES
-						? "gui.cgrknshdskins.preview.header_cape"
-						: "gui.cgrknshdskins.preview.header"
-		);
+		String previewTitleKey = switch (this.activeTab) {
+			case CAPES -> "gui.cgrknshdskins.preview.header_cape";
+			case WINGS -> "gui.cgrknshdskins.preview.header_wings";
+			default -> "gui.cgrknshdskins.preview.header";
+		};
+		Component previewTitle = Component.translatable(previewTitleKey);
 		graphics.centeredText(this.font, previewTitle, this.leftPanelX + this.leftPanelWidth / 2, this.leftPanelY + 6, VanillaUiDrawHelper.TEXT_GRAY);
 
 		// Right Panel Frame
@@ -834,9 +1046,11 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		graphics.fill(0, footerTop, this.width, this.height, 0xA8080808);
 		graphics.fill(0, footerTop, this.width, footerTop + 1, VanillaUiDrawHelper.COLOR_BEVEL_MID);
 
-		String defaultHintKey = this.activeTab == CustomizationTab.CAPES
-				? "gui.cgrknshdskins.capes.footer.hint"
-				: "gui.cgrknshdskins.footer.hint";
+		String defaultHintKey = switch (this.activeTab) {
+			case CAPES -> "gui.cgrknshdskins.capes.footer.hint";
+			case WINGS -> "gui.cgrknshdskins.wings.footer.hint";
+			default -> "gui.cgrknshdskins.footer.hint";
+		};
 		String footerInfo = !this.statusMessage.isEmpty()
 				? this.statusMessage
 				: Component.translatable(defaultHintKey).getString();
@@ -848,7 +1062,11 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		super.extractRenderState(graphics);
 
 		// Active tab connector highlight
-		Button currentTabBtn = this.activeTab == CustomizationTab.SKINS ? this.skinsTabButton : this.capesTabButton;
+		Button currentTabBtn = switch (this.activeTab) {
+			case SKINS -> this.skinsTabButton;
+			case CAPES -> this.capesTabButton;
+			case WINGS -> this.wingsTabButton;
+		};
 		if (currentTabBtn != null) {
 			graphics.fill(currentTabBtn.getX() + 1, currentTabBtn.getBottom(), currentTabBtn.getRight() - 1, this.rightPanelY + 2, 0xFFE0E0E0);
 		}

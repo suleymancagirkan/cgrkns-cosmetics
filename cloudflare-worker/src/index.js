@@ -55,9 +55,9 @@ function validatePngHeader(bytes, kind) {
     if (width !== height || width < 64 || width > 2048 || !isPowerOfTwo(width)) {
       return `Invalid HD skin dimensions ${width}x${height} (expected square power-of-two 64..2048).`;
     }
-  } else if (kind === "capes") {
+  } else if (kind === "capes" || kind === "wings") {
     if (width < 22 || height < 17 || width > 2048 || height > 2048) {
-      return `Invalid cape dimensions ${width}x${height} (expected 22x17..2048x1024).`;
+      return `Invalid ${kind} dimensions ${width}x${height} (expected 22x17..2048x2048).`;
     }
   } else {
     return "Unknown asset kind.";
@@ -172,7 +172,7 @@ export default {
           capeType: ["none", "official", "custom"].includes(payload?.capeType) ? payload.capeType : "none",
           officialCapeId: String(payload?.officialCapeId || "").slice(0, 64),
           capeHash: SHA256_REGEX.test(String(payload?.capeHash || "")) ? String(payload.capeHash).toLowerCase() : "",
-          wingId: String(payload?.wingId || "").slice(0, 64),
+          wingId: String(payload?.wingId || "").slice(0, 128),
           updatedAt: Date.now(),
         };
 
@@ -186,7 +186,7 @@ export default {
     }
 
     // 3) Content-Addressed PNG Assets (HEAD / GET / PUT): /v1/assets/:kind/:hash
-    const assetMatch = path.match(/^\/v1\/assets\/(skins|capes)\/([0-9a-fA-F]{64})(?:\.png)?$/);
+    const assetMatch = path.match(/^\/v1\/assets\/(skins|capes|wings)\/([0-9a-fA-F]{64})(?:\.png)?$/);
     if (assetMatch) {
       const kind = assetMatch[1];
       const hash = assetMatch[2].toLowerCase();

@@ -13,6 +13,7 @@ public final class ModConfig {
 	private boolean multiplayerSyncEnabled = true;
 	private String syncApiUrl = "";
 	private String selectedCapeId = "";
+	private String selectedWingId = "";
 	private Map<String, String> extraCosmetics = new LinkedHashMap<>();
 
 	public String getSelectedSkinFile() {
@@ -95,6 +96,14 @@ public final class ModConfig {
 		this.selectedCapeId = selectedCapeId == null ? "" : selectedCapeId.trim();
 	}
 
+	public String getSelectedWingId() {
+		return this.selectedWingId == null ? "" : this.selectedWingId;
+	}
+
+	public void setSelectedWingId(String selectedWingId) {
+		this.selectedWingId = selectedWingId == null ? "" : selectedWingId.trim();
+	}
+
 	public Map<String, String> getExtraCosmetics() {
 		if (this.extraCosmetics == null) {
 			this.extraCosmetics = new LinkedHashMap<>();
@@ -108,6 +117,9 @@ public final class ModConfig {
 		}
 		if (this.selectedCapeId == null) {
 			this.selectedCapeId = "";
+		}
+		if (this.selectedWingId == null) {
+			this.selectedWingId = "";
 		}
 		if (this.syncApiUrl == null) {
 			this.syncApiUrl = "";

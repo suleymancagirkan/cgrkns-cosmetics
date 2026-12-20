@@ -228,7 +228,7 @@ public final class CloudSyncSettingsScreen extends Screen {
 		VanillaUiDrawHelper.drawVanillaPanel(graphics, this.panelX, this.panelY, this.panelW, this.panelH);
 		graphics.centeredText(this.font, this.title, this.panelX + this.panelW / 2, this.panelY + 8, VanillaUiDrawHelper.TEXT_WHITE);
 
-		// Live in-GUI preview box showing how the player's 3D Nametag + Pixel-Art Crown Emblem looks!
+		// Live in-GUI preview box showing how the player's 3D Nametag + Pixel-Art Blue Star Emblem looks!
 		int previewBoxW = 190;
 		int previewBoxH = 20;
 		int previewBoxX = this.panelX + (this.panelW - previewBoxW) / 2;
