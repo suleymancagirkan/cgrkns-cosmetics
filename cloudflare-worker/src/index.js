@@ -173,6 +173,10 @@ export default {
           officialCapeId: String(payload?.officialCapeId || "").slice(0, 64),
           capeHash: SHA256_REGEX.test(String(payload?.capeHash || "")) ? String(payload.capeHash).toLowerCase() : "",
           wingId: String(payload?.wingId || "").slice(0, 128),
+          wingColorRgb: Number.isFinite(Number(payload?.wingColorRgb)) ? (Number(payload.wingColorRgb) & 0xffffff) : 0x38b8ff,
+          wingChroma: Boolean(payload?.wingChroma),
+          wingScale: Number.isFinite(Number(payload?.wingScale)) ? Math.min(1.5, Math.max(0.6, Number(payload.wingScale))) : 1.0,
+          wingTilt: Number.isFinite(Number(payload?.wingTilt)) ? Math.min(2.0, Math.max(0.0, Number(payload.wingTilt))) : 1.0,
           updatedAt: Date.now(),
         };
 

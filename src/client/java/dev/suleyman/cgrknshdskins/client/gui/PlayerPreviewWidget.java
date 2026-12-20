@@ -1,6 +1,7 @@
 package dev.suleyman.cgrknshdskins.client.gui;
 
 import dev.suleyman.cgrknshdskins.client.render.AvatarRenderStateWingExt;
+import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
@@ -41,7 +42,9 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 	private final Font font;
 	private final Supplier<PlayerSkin> skinSupplier;
 	private final Supplier<String> captionSupplier;
-	private Supplier<String> wingIdSupplier = () -> "";
+	private Supplier<WingRenderSettings> wingSettingsSupplier = () -> WingRenderSettings.NONE;
+
+	private final long startNanos = Util.getNanos();
 
 	private float rotationX = DEFAULT_ROTATION_X;
 	private float rotationY = FRONT_SHOWCASE_YAW;
@@ -81,8 +84,8 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 		this.elytraPreviewMode = elytraPreviewMode;
 	}
 
-	public void setWingIdSupplier(Supplier<String> wingIdSupplier) {
-		this.wingIdSupplier = wingIdSupplier != null ? wingIdSupplier : () -> "";
+	public void setWingSettingsSupplier(Supplier<WingRenderSettings> wingSettingsSupplier) {
+		this.wingSettingsSupplier = wingSettingsSupplier != null ? wingSettingsSupplier : () -> WingRenderSettings.NONE;
 	}
 
 	@Override
@@ -113,7 +116,8 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 
 		PlayerSkin skin = this.skinSupplier.get();
 		if (skin != null) {
-			float timeSeconds = nowNanos / 1_000_000_000.0f;
+			// Subtract startNanos in 64-bit long BEFORE dividing so 32-bit float never loses sub-frame precision!
+			float timeSeconds = (float) ((nowNanos - this.startNanos) * 1.0e-9D);
 			int footerHeight = 24;
 			int viewportTop = y + 4;
 			int viewportBottom = Math.max(viewportTop + 32, y + h - footerHeight);
@@ -205,10 +209,11 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 			state.chestEquipment = ItemStack.EMPTY;
 		}
 
-		String previewWingId = this.wingIdSupplier != null ? this.wingIdSupplier.get() : "";
-		((AvatarRenderStateWingExt) state).cgrknshdskins$setWingId(previewWingId);
-		if (this.elytraPreviewMode && previewWingId != null && !previewWingId.isBlank()) {
-			// Simulate full open-wing flight flapping in 3D preview when Glide/Elytra mode is toggled!
+		WingRenderSettings previewWing = this.wingSettingsSupplier != null
+				? this.wingSettingsSupplier.get()
+				: WingRenderSettings.NONE;
+		((AvatarRenderStateWingExt) state).cgrknshdskins$setWingSettings(previewWing);
+		if (this.elytraPreviewMode && previewWing != null && !previewWing.isEmpty()) {
 			state.fallFlyingTimeInTicks = 12.0f;
 		}
 

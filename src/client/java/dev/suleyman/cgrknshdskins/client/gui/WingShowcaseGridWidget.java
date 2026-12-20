@@ -7,6 +7,7 @@ import dev.suleyman.cgrknshdskins.wing.WingManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
@@ -164,11 +165,12 @@ public final class WingShowcaseGridWidget extends AbstractWidget {
 			int iconY = cardY + 6;
 			VanillaUiDrawHelper.drawSunkenBox(graphics, iconX - 1, iconY - 1, iconW + 2, iconH + 2);
 			Identifier texId = wingManager.resolveWingTexture(entry.id());
+			int liveTint = ConfigManager.getInstance().getConfig().buildLocalWingSettings().resolveArgbColor();
 			if (texId != null) {
 				if (entry.isPreset()) {
-					graphics.blit(texId, iconX, iconY, iconX + iconW, iconY + iconH, 0.0f, 48.0f / 64.0f, 6.0f / 64.0f, 42.0f / 64.0f);
+					graphics.blit(GuiPipeline.TEXTURED, texId, iconX, iconY, 0.0f, 6.0f, iconW, iconH, 48, 36, 64, 64, liveTint);
 				} else {
-					graphics.blit(texId, iconX, iconY, iconX + iconW, iconY + iconH, 0.0f, 1.0f, 0.0f, 1.0f);
+					graphics.blit(GuiPipeline.TEXTURED, texId, iconX, iconY, 0.0f, 0.0f, iconW, iconH, entry.width(), entry.height(), entry.width(), entry.height(), liveTint);
 				}
 			}
 
@@ -183,11 +185,12 @@ public final class WingShowcaseGridWidget extends AbstractWidget {
 					? switch (entry.style()) {
 						case SCULPTED_DRAGON -> Component.translatable("gui.cgrknshdskins.wings.badge.dragon");
 						case SCULPTED_VOXEL -> Component.translatable("gui.cgrknshdskins.wings.badge.voxel");
+						case SCULPTED_CRYSTAL -> Component.translatable("gui.cgrknshdskins.wings.badge.crystal");
 						case PIXEL_FEATHER -> Component.translatable("gui.cgrknshdskins.wings.badge.pixel");
 					}
 					: Component.literal(entry.width() + "x" + entry.height());
 			int subColor = entry.isPreset()
-					? entry.accentColor()
+					? liveTint
 					: VanillaUiDrawHelper.badgeColorForResolution(entry.width());
 			String clippedSub = this.font.plainSubstrByWidth(subBadge.getString(), Math.max(20, cardWidth - 6));
 			graphics.centeredText(this.font, clippedSub, cardX + cardWidth / 2, cardY + 52, subColor);

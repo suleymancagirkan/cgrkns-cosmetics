@@ -5,19 +5,18 @@ import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
 import java.util.List;
 
 /**
- * Built-in 3D cosmetic wing collection spanning all three iconic Minecraft styles:
- * - CraftRise 3D Voxel-Extruded Pixel-Art Feathered Wings
- * - Classic 3D Sculpted Bone & Scalloped Membrane Dragon Wings
- * - 3D Multi-Layered Voxel Glider / Phoenix / Archangel Wings
+ * Deduplicated built-in 3D cosmetic wing style catalog.
+ * Every preset in this catalog has its own distinct 3D geometry/silhouette and uses
+ * neutral high-contrast shading so players can freely customize Color, Chroma, Size, and Tilt.
  */
 public final class WingPresetCatalog {
 	private static final List<WingEntry> PRESETS = List.of(
 			new WingEntry(
-					"preset:crystal",
-					"CraftRise Mavi",
+					"preset:feathered",
+					"Klasik Tüylü",
 					WingEntry.Source.PRESET,
 					WingStyle.PIXEL_FEATHER,
-					CgrknSHdSkins.id("textures/wings/crystal.png"),
+					CgrknSHdSkins.id("textures/wings/feathered.png"),
 					null,
 					0xFF38B8FF,
 					64,
@@ -25,7 +24,7 @@ public final class WingPresetCatalog {
 			),
 			new WingEntry(
 					"preset:dragon",
-					"Kızıl Ejderha 3B",
+					"Kemikli Ejderha",
 					WingEntry.Source.PRESET,
 					WingStyle.SCULPTED_DRAGON,
 					CgrknSHdSkins.id("textures/wings/dragon.png"),
@@ -35,66 +34,33 @@ public final class WingPresetCatalog {
 					64
 			),
 			new WingEntry(
-					"preset:demon",
-					"Kızıl Anka 3B",
+					"preset:valkyrie",
+					"Katmanlı Valkür",
 					WingEntry.Source.PRESET,
 					WingStyle.SCULPTED_VOXEL,
-					CgrknSHdSkins.id("textures/wings/demon.png"),
+					CgrknSHdSkins.id("textures/wings/valkyrie.png"),
 					null,
 					0xFFF29B4B,
 					64,
 					64
 			),
 			new WingEntry(
-					"preset:angel",
-					"Başmelek 3B",
+					"preset:crystal_shard",
+					"Kristal Parçalı",
 					WingEntry.Source.PRESET,
-					WingStyle.SCULPTED_VOXEL,
-					CgrknSHdSkins.id("textures/wings/angel.png"),
+					WingStyle.SCULPTED_CRYSTAL,
+					CgrknSHdSkins.id("textures/wings/crystal_shard.png"),
 					null,
-					0xFFFFDF75,
+					0xFF5CE1FF,
 					64,
 					64
 			),
 			new WingEntry(
-					"preset:void",
-					"Ender Ejderha 3B",
-					WingEntry.Source.PRESET,
-					WingStyle.SCULPTED_DRAGON,
-					CgrknSHdSkins.id("textures/wings/void.png"),
-					null,
-					0xFFB455FF,
-					64,
-					64
-			),
-			new WingEntry(
-					"preset:golden_angel",
-					"Altın Melek",
+					"preset:butterfly",
+					"Peri Kelebek",
 					WingEntry.Source.PRESET,
 					WingStyle.PIXEL_FEATHER,
-					CgrknSHdSkins.id("textures/wings/golden_angel.png"),
-					null,
-					0xFFFFC94A,
-					64,
-					64
-			),
-			new WingEntry(
-					"preset:emerald",
-					"Zümrüt Kristal",
-					WingEntry.Source.PRESET,
-					WingStyle.PIXEL_FEATHER,
-					CgrknSHdSkins.id("textures/wings/emerald.png"),
-					null,
-					0xFF3CE6B0,
-					64,
-					64
-			),
-			new WingEntry(
-					"preset:galaxy",
-					"Galaksi Ametist",
-					WingEntry.Source.PRESET,
-					WingStyle.PIXEL_FEATHER,
-					CgrknSHdSkins.id("textures/wings/galaxy.png"),
+					CgrknSHdSkins.id("textures/wings/butterfly.png"),
 					null,
 					0xFFD67AFF,
 					64,
@@ -109,12 +75,26 @@ public final class WingPresetCatalog {
 		return PRESETS;
 	}
 
+	public static String normalizeWingId(String rawId) {
+		if (rawId == null || rawId.isBlank()) {
+			return "";
+		}
+		return switch (rawId) {
+			case "preset:crystal", "preset:golden_angel", "preset:emerald" -> "preset:feathered";
+			case "preset:void" -> "preset:dragon";
+			case "preset:demon", "preset:angel" -> "preset:valkyrie";
+			case "preset:galaxy" -> "preset:butterfly";
+			default -> rawId;
+		};
+	}
+
 	public static WingEntry findById(String id) {
 		if (id == null || id.isBlank()) {
 			return null;
 		}
+		String normalized = normalizeWingId(id);
 		for (WingEntry entry : PRESETS) {
-			if (entry.id().equals(id)) {
+			if (entry.id().equals(normalized)) {
 				return entry;
 			}
 		}

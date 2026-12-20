@@ -15,6 +15,8 @@ import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.skin.HdSkinTextureLoader;
 import dev.suleyman.cgrknshdskins.skin.SkinEntry;
 import dev.suleyman.cgrknshdskins.wing.WingManager;
+import dev.suleyman.cgrknshdskins.wing.WingPresetCatalog;
+import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -173,6 +175,25 @@ public final class CloudflareSyncManager {
 		publishLocalCosmeticsAsync();
 	}
 
+	public WingRenderSettings getRemoteWingSettings(UUID uuid) {
+		String resolvedId = getRemoteWingId(uuid);
+		if (resolvedId.isEmpty()) {
+			return WingRenderSettings.NONE;
+		}
+		RemotePlayerState state = this.remotePlayers.get(uuid);
+		SyncProfileManifest m = state != null ? state.manifest : null;
+		if (m == null) {
+			return WingRenderSettings.NONE;
+		}
+		return new WingRenderSettings(
+				resolvedId,
+				m.wingColorRgb,
+				m.wingChroma,
+				m.wingScale <= 0.0F ? WingRenderSettings.DEFAULT_SCALE : m.wingScale,
+				m.wingTilt
+		);
+	}
+
 	public String getRemoteWingId(UUID uuid) {
 		if (uuid == null || !ConfigManager.getInstance().getConfig().isMultiplayerSyncEnabled()) {
 			return "";
@@ -181,7 +202,7 @@ public final class CloudflareSyncManager {
 		if (state == null || state.manifest == null || state.manifest.wingId == null) {
 			return "";
 		}
-		String wingId = state.manifest.wingId.trim();
+		String wingId = WingPresetCatalog.normalizeWingId(state.manifest.wingId.trim());
 		if (wingId.isEmpty()) {
 			return "";
 		}
@@ -332,6 +353,10 @@ public final class CloudflareSyncManager {
 				manifest.officialCapeId = officialCapeId;
 				manifest.capeHash = capeHash;
 				manifest.wingId = syncWingId;
+				manifest.wingColorRgb = cfg.getWingColorRgb();
+				manifest.wingChroma = cfg.isWingChroma();
+				manifest.wingScale = cfg.getWingScale();
+				manifest.wingTilt = cfg.getWingTilt();
 				manifest.updatedAt = System.currentTimeMillis();
 
 				HttpRequest putProfile = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/profiles/" + localUuid))

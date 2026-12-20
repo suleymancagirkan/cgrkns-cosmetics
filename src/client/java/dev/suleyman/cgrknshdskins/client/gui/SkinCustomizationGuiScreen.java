@@ -11,6 +11,7 @@ import dev.suleyman.cgrknshdskins.skin.SkinEntry;
 import dev.suleyman.cgrknshdskins.skin.SkinFileImporter;
 import dev.suleyman.cgrknshdskins.wing.WingEntry;
 import dev.suleyman.cgrknshdskins.wing.WingManager;
+import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
 import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -102,6 +103,9 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 	// Wings tab widgets
 	private WingShowcaseGridWidget wingGridWidget;
+	private WingColorStripWidget wingColorStripWidget;
+	private WingSliderWidget wingScaleSlider;
+	private WingSliderWidget wingTiltSlider;
 	private Button uploadWingButton;
 	private Button equipWingButton;
 	private Button unequipWingButton;
@@ -163,7 +167,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				this::supplyPreviewSkin,
 				this::buildPreviewCaption
 		));
-		this.previewWidget.setWingIdSupplier(this::supplyPreviewWingId);
+		this.previewWidget.setWingSettingsSupplier(this::supplyPreviewWingSettings);
 		if (this.activeTab == CustomizationTab.CAPES || this.activeTab == CustomizationTab.WINGS) {
 			this.previewWidget.resetRotation(true);
 		}
@@ -368,7 +372,10 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		// =========================
 		// 3) WINGS TAB WIDGETS
 		// =========================
-		int wingGridHeight = Math.max(54, row1Y - (this.rightPanelY + 6) - 4);
+		int customizerAreaHeight = 40; // 16px color strip + 18px scale/tilt sliders + gaps
+		int customizerTop = row1Y - customizerAreaHeight;
+		int wingGridHeight = Math.max(52, customizerTop - (this.rightPanelY + 6) - 3);
+
 		this.wingGridWidget = addRenderableWidget(new WingShowcaseGridWidget(
 				innerX,
 				this.rightPanelY + 6,
@@ -390,6 +397,40 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				: cfg.getSelectedWingId();
 		this.wingGridWidget.setEntries(wingManager.getAllWings(), preferredWingId);
 		this.previewWingEntry = this.wingGridWidget.getSelectedEntry();
+
+		this.wingColorStripWidget = addRenderableWidget(new WingColorStripWidget(
+				innerX,
+				customizerTop,
+				innerWidth,
+				16,
+				this.font,
+				this::updateControlStates
+		));
+
+		int sliderY = customizerTop + 19;
+		this.wingScaleSlider = addRenderableWidget(new WingSliderWidget(
+				innerX,
+				sliderY,
+				halfW1,
+				18,
+				WingRenderSettings.MIN_SCALE,
+				WingRenderSettings.MAX_SCALE,
+				cfg.getWingScale(),
+				val -> Component.translatable("gui.cgrknshdskins.wings.slider.scale", Math.round(val * 100.0F)),
+				val -> ConfigManager.getInstance().getConfig().setWingScale((float) val)
+		));
+
+		this.wingTiltSlider = addRenderableWidget(new WingSliderWidget(
+				innerX + halfW1 + gap,
+				sliderY,
+				halfW2,
+				18,
+				WingRenderSettings.MIN_TILT,
+				WingRenderSettings.MAX_TILT,
+				cfg.getWingTilt(),
+				val -> Component.translatable("gui.cgrknshdskins.wings.slider.tilt", Math.round(val * 100.0F)),
+				val -> ConfigManager.getInstance().getConfig().setWingTilt((float) val)
+		));
 
 		this.uploadWingButton = addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.wings.button.upload"),
@@ -577,6 +618,18 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		if (this.wingGridWidget != null) {
 			this.wingGridWidget.setVisible(onWingsTab);
 			this.wingGridWidget.active = onWingsTab;
+		}
+		if (this.wingColorStripWidget != null) {
+			this.wingColorStripWidget.setVisible(onWingsTab);
+			this.wingColorStripWidget.active = onWingsTab;
+		}
+		if (this.wingScaleSlider != null) {
+			this.wingScaleSlider.setVisible(onWingsTab);
+			this.wingScaleSlider.active = onWingsTab;
+		}
+		if (this.wingTiltSlider != null) {
+			this.wingTiltSlider.setVisible(onWingsTab);
+			this.wingTiltSlider.active = onWingsTab;
 		}
 		if (this.uploadWingButton != null) {
 			this.uploadWingButton.setVisible(onWingsTab);
@@ -916,14 +969,24 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		updateControlStates();
 	}
 
-	private String supplyPreviewWingId() {
+	private WingRenderSettings supplyPreviewWingSettings() {
+		ModConfig cfg = ConfigManager.getInstance().getConfig();
+		String wingId;
 		if (this.activeTab == CustomizationTab.WINGS) {
-			if (this.previewHideWing || this.previewWingEntry == null) {
-				return "";
-			}
-			return this.previewWingEntry.id();
+			wingId = (this.previewHideWing || this.previewWingEntry == null) ? "" : this.previewWingEntry.id();
+		} else {
+			wingId = WingManager.getInstance().getSelectedWingId();
 		}
-		return WingManager.getInstance().getSelectedWingId();
+		if (wingId == null || wingId.isEmpty()) {
+			return WingRenderSettings.NONE;
+		}
+		return new WingRenderSettings(
+				wingId,
+				cfg.getWingColorRgb(),
+				cfg.isWingChroma(),
+				cfg.getWingScale(),
+				cfg.getWingTilt()
+		);
 	}
 
 	private void triggerWingUploadDialog() {

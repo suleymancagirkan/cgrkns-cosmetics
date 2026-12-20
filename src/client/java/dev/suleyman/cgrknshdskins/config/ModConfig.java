@@ -1,5 +1,8 @@
 package dev.suleyman.cgrknshdskins.config;
 
+import dev.suleyman.cgrknshdskins.wing.WingPresetCatalog;
+import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -14,6 +17,10 @@ public final class ModConfig {
 	private String syncApiUrl = "";
 	private String selectedCapeId = "";
 	private String selectedWingId = "";
+	private int wingColorRgb = WingRenderSettings.DEFAULT_COLOR_RGB;
+	private boolean wingChroma = false;
+	private float wingScale = WingRenderSettings.DEFAULT_SCALE;
+	private float wingTilt = WingRenderSettings.DEFAULT_TILT;
 	private Map<String, String> extraCosmetics = new LinkedHashMap<>();
 
 	public String getSelectedSkinFile() {
@@ -101,7 +108,49 @@ public final class ModConfig {
 	}
 
 	public void setSelectedWingId(String selectedWingId) {
-		this.selectedWingId = selectedWingId == null ? "" : selectedWingId.trim();
+		this.selectedWingId = selectedWingId == null ? "" : WingPresetCatalog.normalizeWingId(selectedWingId.trim());
+	}
+
+	public int getWingColorRgb() {
+		return this.wingColorRgb & 0xFFFFFF;
+	}
+
+	public void setWingColorRgb(int wingColorRgb) {
+		this.wingColorRgb = wingColorRgb & 0xFFFFFF;
+	}
+
+	public boolean isWingChroma() {
+		return this.wingChroma;
+	}
+
+	public void setWingChroma(boolean wingChroma) {
+		this.wingChroma = wingChroma;
+	}
+
+	public float getWingScale() {
+		return Math.clamp(this.wingScale, WingRenderSettings.MIN_SCALE, WingRenderSettings.MAX_SCALE);
+	}
+
+	public void setWingScale(float wingScale) {
+		this.wingScale = Math.clamp(wingScale, WingRenderSettings.MIN_SCALE, WingRenderSettings.MAX_SCALE);
+	}
+
+	public float getWingTilt() {
+		return Math.clamp(this.wingTilt, WingRenderSettings.MIN_TILT, WingRenderSettings.MAX_TILT);
+	}
+
+	public void setWingTilt(float wingTilt) {
+		this.wingTilt = Math.clamp(wingTilt, WingRenderSettings.MIN_TILT, WingRenderSettings.MAX_TILT);
+	}
+
+	public WingRenderSettings buildLocalWingSettings() {
+		return new WingRenderSettings(
+				getSelectedWingId(),
+				getWingColorRgb(),
+				isWingChroma(),
+				getWingScale(),
+				getWingTilt()
+		);
 	}
 
 	public Map<String, String> getExtraCosmetics() {
@@ -120,6 +169,19 @@ public final class ModConfig {
 		}
 		if (this.selectedWingId == null) {
 			this.selectedWingId = "";
+		} else {
+			this.selectedWingId = WingPresetCatalog.normalizeWingId(this.selectedWingId.trim());
+		}
+		this.wingColorRgb = this.wingColorRgb & 0xFFFFFF;
+		if (Float.isNaN(this.wingScale) || this.wingScale <= 0.0F) {
+			this.wingScale = WingRenderSettings.DEFAULT_SCALE;
+		} else {
+			this.wingScale = Math.clamp(this.wingScale, WingRenderSettings.MIN_SCALE, WingRenderSettings.MAX_SCALE);
+		}
+		if (Float.isNaN(this.wingTilt)) {
+			this.wingTilt = WingRenderSettings.DEFAULT_TILT;
+		} else {
+			this.wingTilt = Math.clamp(this.wingTilt, WingRenderSettings.MIN_TILT, WingRenderSettings.MAX_TILT);
 		}
 		if (this.syncApiUrl == null) {
 			this.syncApiUrl = "";

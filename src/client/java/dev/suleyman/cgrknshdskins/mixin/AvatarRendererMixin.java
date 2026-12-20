@@ -3,8 +3,9 @@ package dev.suleyman.cgrknshdskins.mixin;
 import dev.suleyman.cgrknshdskins.client.nametag.NametagBadgeHelper;
 import dev.suleyman.cgrknshdskins.client.render.AvatarRenderStateWingExt;
 import dev.suleyman.cgrknshdskins.client.render.CosmeticWingsLayer;
+import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
-import dev.suleyman.cgrknshdskins.wing.WingManager;
+import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -54,10 +55,10 @@ public abstract class AvatarRendererMixin {
 				state.nameTag = NametagBadgeHelper.decorateNameWithBadgeIfModUser(player.getUUID(), state.nameTag);
 			}
 			Minecraft mc = Minecraft.getInstance();
-			String wingId = (mc != null && mc.isLocalPlayer(player.getUUID()))
-					? WingManager.getInstance().getSelectedWingId()
-					: CloudflareSyncManager.getInstance().getRemoteWingId(player.getUUID());
-			((AvatarRenderStateWingExt) state).cgrknshdskins$setWingId(wingId);
+			WingRenderSettings wingSettings = (mc != null && mc.isLocalPlayer(player.getUUID()))
+					? ConfigManager.getInstance().getConfig().buildLocalWingSettings()
+					: CloudflareSyncManager.getInstance().getRemoteWingSettings(player.getUUID());
+			((AvatarRenderStateWingExt) state).cgrknshdskins$setWingSettings(wingSettings);
 		}
 	}
 }
