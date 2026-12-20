@@ -164,7 +164,11 @@ public final class WingShowcaseGridWidget extends AbstractWidget {
 			VanillaUiDrawHelper.drawSunkenBox(graphics, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2);
 			Identifier texId = wingManager.resolveWingTexture(entry.id());
 			if (texId != null) {
-				graphics.blit(texId, iconX, iconY, iconX + iconSize, iconY + iconSize, 0.0f, 1.0f, 10.0f / 64.0f, 1.0f);
+				if (entry.isPreset()) {
+					graphics.blit(texId, iconX, iconY, iconX + iconSize, iconY + iconSize, 0.0f, 24.0f / 64.0f, 10.0f / 64.0f, 30.0f / 64.0f);
+				} else {
+					graphics.blit(texId, iconX, iconY, iconX + iconSize, iconY + iconSize, 0.0f, 1.0f, 10.0f / 64.0f, 1.0f);
+				}
 			}
 
 			if (isEquipped) {
