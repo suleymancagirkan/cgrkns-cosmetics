@@ -8,6 +8,7 @@ public record WingEntry(
 		String id,
 		String displayName,
 		Source source,
+		WingStyle style,
 		Identifier textureId,
 		Path localFile,
 		int accentColor,

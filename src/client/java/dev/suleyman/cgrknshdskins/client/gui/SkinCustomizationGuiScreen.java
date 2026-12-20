@@ -105,6 +105,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private Button uploadWingButton;
 	private Button equipWingButton;
 	private Button unequipWingButton;
+	private Button wingGlidePreviewButton;
 	private Button deleteWingButton;
 
 	public SkinCustomizationGuiScreen(Screen parent) {
@@ -394,7 +395,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 						Component.translatable("gui.cgrknshdskins.wings.button.upload"),
 						btn -> triggerWingUploadDialog()
 				)
-				.bounds(innerX, row1Y, halfW1, 20)
+				.bounds(innerX, row1Y, thirdW1, 20)
 				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.wings.button.upload.tooltip")))
 				.build());
 
@@ -402,14 +403,22 @@ public final class SkinCustomizationGuiScreen extends Screen {
 						Component.translatable("gui.cgrknshdskins.wings.button.equip"),
 						btn -> equipSelectedWing(this.wingGridWidget.getSelectedEntry())
 				)
-				.bounds(innerX + halfW1 + gap, row1Y, halfW2, 20)
+				.bounds(innerX + thirdW1 + gap, row1Y, thirdW2, 20)
 				.build());
 
 		this.unequipWingButton = addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.wings.button.unequip"),
 						btn -> unequipCurrentWing()
 				)
+				.bounds(innerX + thirdW1 + thirdW2 + gap * 2, row1Y, thirdW3, 20)
+				.build());
+
+		this.wingGlidePreviewButton = addRenderableWidget(Button.builder(
+						getWingGlideViewLabel(),
+						btn -> toggleCapeOrElytraPreview()
+				)
 				.bounds(innerX, row2Y, halfW1, 20)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.wings.button.view.tooltip")))
 				.build());
 
 		this.deleteWingButton = addRenderableWidget(Button.builder(
@@ -583,6 +592,11 @@ public final class SkinCustomizationGuiScreen extends Screen {
 			this.unequipWingButton.setVisible(onWingsTab);
 			this.unequipWingButton.active = onWingsTab && !cfg.getSelectedWingId().isEmpty();
 		}
+		if (this.wingGlidePreviewButton != null) {
+			this.wingGlidePreviewButton.setVisible(onWingsTab);
+			this.wingGlidePreviewButton.active = onWingsTab;
+			this.wingGlidePreviewButton.setMessage(getWingGlideViewLabel());
+		}
 		if (this.deleteWingButton != null) {
 			this.deleteWingButton.setVisible(onWingsTab);
 			this.deleteWingButton.active = onWingsTab && selectedWing != null && selectedWing.isCustom();
@@ -615,6 +629,13 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		boolean elytra = this.previewWidget != null && this.previewWidget.isElytraPreviewMode();
 		return Component.translatable(
 				elytra ? "gui.cgrknshdskins.capes.button.view.elytra" : "gui.cgrknshdskins.capes.button.view.cape"
+		);
+	}
+
+	private Component getWingGlideViewLabel() {
+		boolean gliding = this.previewWidget != null && this.previewWidget.isElytraPreviewMode();
+		return Component.translatable(
+				gliding ? "gui.cgrknshdskins.wings.button.view.glide" : "gui.cgrknshdskins.wings.button.view.idle"
 		);
 	}
 

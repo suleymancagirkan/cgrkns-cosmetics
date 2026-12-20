@@ -10,6 +10,7 @@
 		"LivingEntityRendererAccessor",
 		"AvatarRenderStateMixin",
 		"AvatarRendererMixin",
+		"WingsLayerMixin",
 		"PlayerTabOverlayMixin",
 		"ChatListenerMixin",
 		"ChatComponentMixin"

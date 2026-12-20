@@ -158,16 +158,17 @@ public final class WingShowcaseGridWidget extends AbstractWidget {
 					: (isHovered ? VanillaUiDrawHelper.COLOR_HOVER_BORDER : VanillaUiDrawHelper.COLOR_BEVEL_DARK));
 			graphics.outline(cardX, cardY, cardWidth, CARD_HEIGHT, borderColor);
 
-			int iconSize = 28;
-			int iconX = cardX + (cardWidth - iconSize) / 2;
+			int iconW = 38;
+			int iconH = 28;
+			int iconX = cardX + (cardWidth - iconW) / 2;
 			int iconY = cardY + 6;
-			VanillaUiDrawHelper.drawSunkenBox(graphics, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2);
+			VanillaUiDrawHelper.drawSunkenBox(graphics, iconX - 1, iconY - 1, iconW + 2, iconH + 2);
 			Identifier texId = wingManager.resolveWingTexture(entry.id());
 			if (texId != null) {
 				if (entry.isPreset()) {
-					graphics.blit(texId, iconX, iconY, iconX + iconSize, iconY + iconSize, 0.0f, 24.0f / 64.0f, 10.0f / 64.0f, 30.0f / 64.0f);
+					graphics.blit(texId, iconX, iconY, iconX + iconW, iconY + iconH, 0.0f, 48.0f / 64.0f, 6.0f / 64.0f, 42.0f / 64.0f);
 				} else {
-					graphics.blit(texId, iconX, iconY, iconX + iconSize, iconY + iconSize, 0.0f, 1.0f, 10.0f / 64.0f, 1.0f);
+					graphics.blit(texId, iconX, iconY, iconX + iconW, iconY + iconH, 0.0f, 1.0f, 0.0f, 1.0f);
 				}
 			}
 
@@ -179,7 +180,11 @@ public final class WingShowcaseGridWidget extends AbstractWidget {
 			graphics.centeredText(this.font, clippedTitle, cardX + cardWidth / 2, cardY + 41, VanillaUiDrawHelper.TEXT_WHITE);
 
 			Component subBadge = entry.isPreset()
-					? Component.translatable("gui.cgrknshdskins.wings.preset")
+					? switch (entry.style()) {
+						case SCULPTED_DRAGON -> Component.translatable("gui.cgrknshdskins.wings.badge.dragon");
+						case SCULPTED_VOXEL -> Component.translatable("gui.cgrknshdskins.wings.badge.voxel");
+						case PIXEL_FEATHER -> Component.translatable("gui.cgrknshdskins.wings.badge.pixel");
+					}
 					: Component.literal(entry.width() + "x" + entry.height());
 			int subColor = entry.isPreset()
 					? entry.accentColor()

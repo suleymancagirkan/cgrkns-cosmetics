@@ -207,6 +207,10 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 
 		String previewWingId = this.wingIdSupplier != null ? this.wingIdSupplier.get() : "";
 		((AvatarRenderStateWingExt) state).cgrknshdskins$setWingId(previewWingId);
+		if (this.elytraPreviewMode && previewWingId != null && !previewWingId.isBlank()) {
+			// Simulate full open-wing flight flapping in 3D preview when Glide/Elytra mode is toggled!
+			state.fallFlyingTimeInTicks = 12.0f;
+		}
 
 		return state;
 	}

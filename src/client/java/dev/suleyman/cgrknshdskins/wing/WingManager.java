@@ -121,6 +121,7 @@ public final class WingManager {
 					id,
 					displayName,
 					WingEntry.Source.CUSTOM,
+					WingStyle.PIXEL_FEATHER,
 					texId,
 					file,
 					0xFF56C2FF,
@@ -168,6 +169,14 @@ public final class WingManager {
 
 	public void clearSelectedWing() {
 		selectWing("");
+	}
+
+	public WingStyle resolveWingStyle(String wingId) {
+		if (wingId == null || wingId.isBlank()) {
+			return WingStyle.PIXEL_FEATHER;
+		}
+		WingEntry preset = WingPresetCatalog.findById(wingId);
+		return preset != null ? preset.style() : WingStyle.PIXEL_FEATHER;
 	}
 
 	public synchronized Identifier resolveWingTexture(String wingId) {
@@ -419,6 +428,7 @@ public final class WingManager {
 			ExternalTextureProvider provider = new ExternalTextureProvider(resources);
 			textureManager.registerProvider(id, provider);
 			this.allocatedTextures.put(id, resources);
+			WingGeometryRenderer.registerCustomWingBytes(id, bytes);
 			return id;
 		} catch (Exception e) {
 			if (image != null) {
@@ -433,6 +443,7 @@ public final class WingManager {
 		if (id == null) {
 			return;
 		}
+		WingGeometryRenderer.evictTexture(id);
 		try {
 			Minecraft.getInstance().getTextureManager().release(id);
 		} catch (Exception ignored) {
