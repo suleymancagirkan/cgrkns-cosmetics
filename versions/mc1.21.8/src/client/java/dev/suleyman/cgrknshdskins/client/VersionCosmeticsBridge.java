@@ -6,6 +6,9 @@ import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
 import dev.suleyman.cgrknshdskins.CosmeticsCore;
 import dev.suleyman.cgrknshdskins.cape.CapeEntry;
 import dev.suleyman.cgrknshdskins.cape.OfficialCapeCatalog;
+import dev.suleyman.cgrknshdskins.companion.CommonCompanionMeshEngine;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
+import dev.suleyman.cgrknshdskins.companion.CompanionStyle;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.core.PngImageUtils;
@@ -58,6 +61,7 @@ import java.util.zip.CRC32;
  */
 public final class VersionCosmeticsBridge {
 	public static final String CHAT_HEAD_MARKER_PREFIX = "\uFEFFcgrknhead:";
+	public static final ResourceLocation CREATURES_ATLAS = CgrknSHdSkins.id(CommonCompanionMeshEngine.CREATURES_ATLAS_REL_PATH);
 
 	private static final VersionCosmeticsBridge INSTANCE = new VersionCosmeticsBridge();
 	private static final ResourceLocation BADGE_FONT = CgrknSHdSkins.id("badge");
@@ -79,18 +83,54 @@ public final class VersionCosmeticsBridge {
 	) {
 	}
 
+	public record CompanionItem(
+			String id,
+			String displayName,
+			String translationKey,
+			boolean preset,
+			CompanionStyle style,
+			int iconTileIndex,
+			Path customFile,
+			int width,
+			int height
+	) {
+		public boolean isMiniMe() {
+			return "preset:mini_me".equals(this.id);
+		}
+
+		public String effectiveName() {
+			if (this.preset && this.translationKey != null && !this.translationKey.isEmpty()) {
+				return Component.translatable(this.translationKey).getString();
+			}
+			return this.displayName;
+		}
+
+		public String badgeText() {
+			if (isMiniMe()) {
+				return Component.translatable("gui.cgrknshdskins.companions.badge.clone").getString();
+			}
+			if (this.preset) {
+				return Component.translatable("gui.cgrknshdskins.companions.badge.animated").getString();
+			}
+			return this.width + "x" + this.height;
+		}
+	}
+
 	private final List<SkinEntry> skins = new ArrayList<>();
 	private final List<CapeEntry> officialCapes = new ArrayList<>();
 	private final List<CapeEntry> customCapes = new ArrayList<>();
 	private final List<WingItem> wings = new ArrayList<>();
+	private final List<CompanionItem> companions = new ArrayList<>();
 
 	private final Set<ResourceLocation> allocatedTextures = new HashSet<>();
 	private final Map<String, ResourceLocation> skinTextures = new HashMap<>();
 	private final Map<String, ResourceLocation> capeTextures = new HashMap<>();
 	private final Map<String, ResourceLocation> wingTextures = new HashMap<>();
+	private final Map<String, ResourceLocation> companionTextures = new HashMap<>();
 	private final Map<String, ResourceLocation> remoteSkinTextures = new HashMap<>();
 	private final Map<String, ResourceLocation> remoteCapeTextures = new HashMap<>();
 	private final Map<String, ResourceLocation> remoteWingTextures = new HashMap<>();
+	private final Map<String, ResourceLocation> remoteCompanionTextures = new HashMap<>();
 
 	private long texGen = 0L;
 	private int syncTickCounter = 0;
@@ -137,6 +177,7 @@ public final class VersionCosmeticsBridge {
 		refreshSkins();
 		refreshCapes();
 		refreshWings();
+		refreshCompanions();
 	}
 
 	public synchronized void refreshSkins() {
@@ -214,6 +255,29 @@ public final class VersionCosmeticsBridge {
 		}
 	}
 
+	public synchronized void refreshCompanions() {
+		this.companions.clear();
+		for (CommonCompanionMeshEngine.PresetCompanionSpec p : CommonCompanionMeshEngine.PRESETS) {
+			this.companions.add(new CompanionItem(p.id(), p.displayName(), p.translationKey(), true, p.style(), p.iconTileIndex(), null, 64, 64));
+		}
+		Path customDir = ConfigManager.getInstance().getCompanionsCustomDirectory();
+		if (Files.isDirectory(customDir)) {
+			List<CompanionItem> customs = new ArrayList<>();
+			try (DirectoryStream<Path> ds = Files.newDirectoryStream(customDir, "*.png")) {
+				for (Path p : ds) {
+					PngImageUtils.HeaderResult h = PngImageUtils.validateSkinPngFile(p);
+					if (h.valid()) {
+						String fn = p.getFileName().toString();
+						customs.add(new CompanionItem("custom:" + fn, PngImageUtils.stripExtension(fn), "", false, CompanionStyle.MINI_PLAYER, -1, p, h.width(), h.height()));
+					}
+				}
+			} catch (IOException ignored) {
+			}
+			customs.sort(Comparator.comparing(c -> c.displayName().toLowerCase(Locale.ROOT)));
+			this.companions.addAll(customs);
+		}
+	}
+
 	public synchronized List<SkinEntry> getSkins() {
 		return Collections.unmodifiableList(new ArrayList<>(this.skins));
 	}
@@ -227,6 +291,10 @@ public final class VersionCosmeticsBridge {
 
 	public synchronized List<WingItem> getWings() {
 		return Collections.unmodifiableList(new ArrayList<>(this.wings));
+	}
+
+	public synchronized List<CompanionItem> getCompanions() {
+		return Collections.unmodifiableList(new ArrayList<>(this.companions));
 	}
 
 	public Optional<SkinEntry> findSkin(String fileName) {
@@ -250,6 +318,15 @@ public final class VersionCosmeticsBridge {
 		if (norm.isEmpty()) return Optional.empty();
 		for (WingItem w : getWings()) {
 			if (w.id().equals(norm)) return Optional.of(w);
+		}
+		return Optional.empty();
+	}
+
+	public Optional<CompanionItem> findCompanion(String id) {
+		if (id == null || id.isBlank()) return Optional.empty();
+		String trimmed = id.trim();
+		for (CompanionItem c : getCompanions()) {
+			if (c.id().equals(trimmed)) return Optional.of(c);
 		}
 		return Optional.empty();
 	}
@@ -343,6 +420,33 @@ public final class VersionCosmeticsBridge {
 	public String resolveWingPresetAssetPath(String wingId) {
 		CommonWingMeshEngine.PresetWingSpec preset = CommonWingMeshEngine.findPreset(wingId);
 		return preset != null ? preset.assetRelPath() : null;
+	}
+
+	public synchronized ResourceLocation resolveCompanionDollSkinTexture(String companionId, ResourceLocation fallbackPlayerSkin) {
+		if (companionId == null || companionId.isBlank() || "preset:mini_me".equals(companionId)) {
+			return fallbackPlayerSkin;
+		}
+		if (companionId.startsWith("remote:")) {
+			String sha = companionId.substring("remote:".length()).trim().toLowerCase(Locale.ROOT);
+			ResourceLocation rem = this.remoteCompanionTextures.get(sha);
+			return rem != null ? rem : fallbackPlayerSkin;
+		}
+		if (companionId.startsWith("custom:")) {
+			ResourceLocation cached = this.companionTextures.get(companionId);
+			if (cached != null) return cached;
+			Optional<CompanionItem> item = findCompanion(companionId);
+			if (item.isPresent() && item.get().customFile() != null && Files.isRegularFile(item.get().customFile())) {
+				try (InputStream in = Files.newInputStream(item.get().customFile())) {
+					NativeImage img = NativeImage.read(in);
+					stripAlphaOnSolidSkinZones(img);
+					ResourceLocation id = registerDynamicTexture("companions/custom_" + crcHex(companionId), img);
+					this.companionTextures.put(companionId, id);
+					return id;
+				} catch (Exception ignored) {
+				}
+			}
+		}
+		return fallbackPlayerSkin;
 	}
 
 	public PlayerSkin resolvePlayerSkin(UUID playerUuid, PlayerSkin vanilla) {
@@ -462,6 +566,25 @@ public final class VersionCosmeticsBridge {
 		});
 	}
 
+	public CompanionRenderSettings resolvePlayerCompanionSettings(UUID playerUuid) {
+		if (playerUuid == null) return CompanionRenderSettings.NONE;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && isLocalPlayer(mc, playerUuid)) {
+			return ConfigManager.getInstance().getConfig().buildLocalCompanionSettings();
+		}
+		return CommonCloudflareSyncService.getInstance().resolveRemoteCompanionSettings(playerUuid, (sha, bytes) -> {
+			if (mc != null && mc.isSameThread() && !this.remoteCompanionTextures.containsKey(sha)) {
+				try {
+					NativeImage img = NativeImage.read(bytes);
+					stripAlphaOnSolidSkinZones(img);
+					ResourceLocation id = registerDynamicTexture("companions/remote_" + crcHex(sha), img);
+					this.remoteCompanionTextures.put(sha, id);
+				} catch (Exception ignored) {
+				}
+			}
+		});
+	}
+
 	public static boolean isLocalPlayer(Minecraft mc, UUID uuid) {
 		if (mc == null || uuid == null) return false;
 		if (mc.player != null && uuid.equals(mc.player.getUUID())) return true;
@@ -483,13 +606,17 @@ public final class VersionCosmeticsBridge {
 		Path wingPath = cfg.getSelectedWingId().startsWith("custom:")
 				? findWing(cfg.getSelectedWingId()).map(WingItem::customFile).orElse(null)
 				: null;
+		Path compPath = cfg.getSelectedCompanionId().startsWith("custom:")
+				? findCompanion(cfg.getSelectedCompanionId()).map(CompanionItem::customFile).orElse(null)
+				: null;
 
 		CommonCloudflareSyncService.getInstance().publishLocalProfileAsync(
 				mc.getUser().getProfileId(),
 				mc.getUser().getName(),
 				skinPath,
 				capePath,
-				wingPath
+				wingPath,
+				compPath
 		);
 	}
 
@@ -563,6 +690,27 @@ public final class VersionCosmeticsBridge {
 			String id = "custom:" + dst.getFileName().toString();
 			this.wingTextures.remove(id);
 			ConfigManager.getInstance().getConfig().setSelectedWingId(id);
+			ConfigManager.getInstance().save();
+			publishLocalProfile();
+			return id;
+		} catch (IOException e) {
+			return "ERR:" + e.getMessage();
+		}
+	}
+
+	public String importCustomCompanionFile(Path src) {
+		PngImageUtils.HeaderResult h = PngImageUtils.validateSkinPngFile(src);
+		if (!h.valid()) return "ERR:" + h.errorMessage();
+		try {
+			Path dst = PngImageUtils.resolveUniqueTarget(
+					ConfigManager.getInstance().getCompanionsCustomDirectory(),
+					PngImageUtils.sanitizeFileName(src.getFileName().toString(), "mini_doll")
+			);
+			Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+			refreshCompanions();
+			String id = "custom:" + dst.getFileName().toString();
+			this.companionTextures.remove(id);
+			ConfigManager.getInstance().getConfig().setSelectedCompanionId(id);
 			ConfigManager.getInstance().save();
 			publishLocalProfile();
 			return id;
@@ -721,10 +869,12 @@ public final class VersionCosmeticsBridge {
 			for (ResourceLocation id : this.remoteSkinTextures.values()) mc.getTextureManager().release(id);
 			for (ResourceLocation id : this.remoteCapeTextures.values()) mc.getTextureManager().release(id);
 			for (ResourceLocation id : this.remoteWingTextures.values()) mc.getTextureManager().release(id);
+			for (ResourceLocation id : this.remoteCompanionTextures.values()) mc.getTextureManager().release(id);
 		}
 		this.remoteSkinTextures.clear();
 		this.remoteCapeTextures.clear();
 		this.remoteWingTextures.clear();
+		this.remoteCompanionTextures.clear();
 	}
 
 	private static void stripAlphaOnSolidSkinZones(NativeImage image) {

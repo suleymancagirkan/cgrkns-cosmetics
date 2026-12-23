@@ -25,9 +25,11 @@ public final class ConfigManager {
 	private final Path customCapesDir;
 	private final Path capesCacheDir;
 	private final Path customWingsDir;
+	private final Path customCompanionsDir;
 	private final Path syncSkinsCacheDir;
 	private final Path syncCapesCacheDir;
 	private final Path syncWingsCacheDir;
+	private final Path syncCompanionsCacheDir;
 	private final Path syncTokenFile;
 	private final Path configFile;
 	private ModConfig config = new ModConfig();
@@ -39,9 +41,11 @@ public final class ConfigManager {
 		this.customCapesDir = this.modConfigDir.resolve("capes").resolve("custom");
 		this.capesCacheDir = this.modConfigDir.resolve("capes").resolve("cache");
 		this.customWingsDir = this.modConfigDir.resolve("wings").resolve("custom");
+		this.customCompanionsDir = this.modConfigDir.resolve("companions").resolve("custom");
 		this.syncSkinsCacheDir = this.modConfigDir.resolve("sync_cache").resolve("skins");
 		this.syncCapesCacheDir = this.modConfigDir.resolve("sync_cache").resolve("capes");
 		this.syncWingsCacheDir = this.modConfigDir.resolve("sync_cache").resolve("wings");
+		this.syncCompanionsCacheDir = this.modConfigDir.resolve("sync_cache").resolve("companions");
 		this.syncTokenFile = this.modConfigDir.resolve("sync_token.key");
 		this.configFile = this.modConfigDir.resolve("config.json");
 	}
@@ -62,9 +66,11 @@ public final class ConfigManager {
 			Files.createDirectories(this.customCapesDir);
 			Files.createDirectories(this.capesCacheDir);
 			Files.createDirectories(this.customWingsDir);
+			Files.createDirectories(this.customCompanionsDir);
 			Files.createDirectories(this.syncSkinsCacheDir);
 			Files.createDirectories(this.syncCapesCacheDir);
 			Files.createDirectories(this.syncWingsCacheDir);
+			Files.createDirectories(this.syncCompanionsCacheDir);
 		} catch (IOException e) {
 			CosmeticsCore.LOGGER.error("Failed to create config/skins/capes directories at {}", this.modConfigDir, e);
 		}
@@ -132,6 +138,10 @@ public final class ConfigManager {
 		return this.customWingsDir;
 	}
 
+	public Path getCompanionsCustomDirectory() {
+		return this.customCompanionsDir;
+	}
+
 	public Path getSyncSkinsCacheDir() {
 		return this.syncSkinsCacheDir;
 	}
@@ -142,6 +152,10 @@ public final class ConfigManager {
 
 	public Path getSyncWingsCacheDir() {
 		return this.syncWingsCacheDir;
+	}
+
+	public Path getSyncCompanionsCacheDir() {
+		return this.syncCompanionsCacheDir;
 	}
 
 	public synchronized String getOrCreateSyncWriteToken() {

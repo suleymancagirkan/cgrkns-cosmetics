@@ -51,9 +51,9 @@ function validatePngHeader(bytes, kind) {
   const width = view.getInt32(16, false);
   const height = view.getInt32(20, false);
 
-  if (kind === "skins") {
+  if (kind === "skins" || kind === "companions") {
     if (width !== height || width < 64 || width > 2048 || !isPowerOfTwo(width)) {
-      return `Invalid HD skin dimensions ${width}x${height} (expected square power-of-two 64..2048).`;
+      return `Invalid HD skin/companion dimensions ${width}x${height} (expected square power-of-two 64..2048).`;
     }
   } else if (kind === "capes" || kind === "wings") {
     if (width < 22 || height < 17 || width > 2048 || height > 2048) {
@@ -175,8 +175,13 @@ export default {
           wingId: String(payload?.wingId || "").slice(0, 128),
           wingColorRgb: Number.isFinite(Number(payload?.wingColorRgb)) ? (Number(payload.wingColorRgb) & 0xffffff) : 0x38b8ff,
           wingChroma: Boolean(payload?.wingChroma),
-          wingScale: Number.isFinite(Number(payload?.wingScale)) ? Math.min(1.5, Math.max(0.6, Number(payload.wingScale))) : 1.0,
+          wingScale: Number.isFinite(Number(payload?.wingScale)) ? Math.min(1.55, Math.max(0.6, Number(payload.wingScale))) : 1.0,
           wingTilt: Number.isFinite(Number(payload?.wingTilt)) ? Math.min(2.0, Math.max(0.0, Number(payload.wingTilt))) : 1.0,
+          companionId: String(payload?.companionId || "").slice(0, 128),
+          companionColorRgb: Number.isFinite(Number(payload?.companionColorRgb)) ? (Number(payload.companionColorRgb) & 0xffffff) : 0x38b8ff,
+          companionChroma: Boolean(payload?.companionChroma),
+          companionScale: Number.isFinite(Number(payload?.companionScale)) ? Math.min(1.55, Math.max(0.6, Number(payload.companionScale))) : 1.0,
+          companionAnchor: ["right", "left", "orbit"].includes(payload?.companionAnchor) ? payload.companionAnchor : "right",
           updatedAt: Date.now(),
         };
 
@@ -190,7 +195,7 @@ export default {
     }
 
     // 3) Content-Addressed PNG Assets (HEAD / GET / PUT): /v1/assets/:kind/:hash
-    const assetMatch = path.match(/^\/v1\/assets\/(skins|capes|wings)\/([0-9a-fA-F]{64})(?:\.png)?$/);
+    const assetMatch = path.match(/^\/v1\/assets\/(skins|capes|wings|companions)\/([0-9a-fA-F]{64})(?:\.png)?$/);
     if (assetMatch) {
       const kind = assetMatch[1];
       const hash = assetMatch[2].toLowerCase();

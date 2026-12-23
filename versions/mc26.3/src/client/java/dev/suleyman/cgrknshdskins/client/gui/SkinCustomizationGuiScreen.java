@@ -4,6 +4,10 @@ import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
 import dev.suleyman.cgrknshdskins.cape.CapeEntry;
 import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.client.keybind.ModKeybindings;
+import dev.suleyman.cgrknshdskins.companion.CompanionAnchorSide;
+import dev.suleyman.cgrknshdskins.companion.CompanionEntry;
+import dev.suleyman.cgrknshdskins.companion.CompanionManager;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
@@ -60,6 +64,8 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private boolean previewHideCape = false;
 	private WingEntry previewWingEntry;
 	private boolean previewHideWing = false;
+	private CompanionEntry previewCompanionEntry;
+	private boolean previewHideCompanion = false;
 
 	private String statusMessage = "";
 	private int statusColor = VanillaUiDrawHelper.TEXT_GRAY;
@@ -80,6 +86,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private Button skinsTabButton;
 	private Button capesTabButton;
 	private Button wingsTabButton;
+	private Button companionsTabButton;
 	private Button chatHeadsToggleButton;
 
 	// Skins tab widgets
@@ -112,6 +119,16 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	private Button wingGlidePreviewButton;
 	private Button deleteWingButton;
 
+	// Companions tab widgets
+	private CompanionShowcaseGridWidget companionGridWidget;
+	private WingColorStripWidget companionColorStripWidget;
+	private WingSliderWidget companionScaleSlider;
+	private Button companionAnchorButton;
+	private Button uploadCompanionButton;
+	private Button equipCompanionButton;
+	private Button unequipCompanionButton;
+	private Button deleteCompanionButton;
+
 	public SkinCustomizationGuiScreen(Screen parent) {
 		super(Component.translatable("gui.cgrknshdskins.title"));
 		this.parent = parent;
@@ -128,6 +145,9 @@ public final class SkinCustomizationGuiScreen extends Screen {
 
 		WingManager wingManager = WingManager.getInstance();
 		wingManager.reloadCustomWings();
+
+		CompanionManager companionManager = CompanionManager.getInstance();
+		companionManager.reloadCustomCompanions();
 
 		ModConfig cfg = ConfigManager.getInstance().getConfig();
 		this.previewSlimModel = cfg.isSlimModel();
@@ -157,8 +177,17 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.settings_sync.tooltip")))
 				.build());
 
-		// Top Bar Right: 3D Photo Studio & Transparent PNG Poster Exporter button
-		int studioBtnWidth = 88;
+		// Top Bar Right: [3D Wardrobe Room] + [Photo Studio] buttons
+		int studioBtnWidth = 72;
+		int wardrobeBtnWidth = 82;
+		addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.button.wardrobe_room"),
+						btn -> this.minecraft.gui.setScreen(new WardrobeRoomScreen(this))
+				)
+				.bounds(contentLeft + contentWidth - studioBtnWidth - 4 - wardrobeBtnWidth, (TOP_BAR_HEIGHT - 18) / 2, wardrobeBtnWidth, 18)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.button.wardrobe_room.tooltip")))
+				.build());
+
 		addRenderableWidget(Button.builder(
 						Component.translatable("gui.cgrknshdskins.button.photo_studio"),
 						btn -> this.minecraft.gui.setScreen(new PhotoStudioScreen(this))
@@ -178,6 +207,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				this::buildPreviewCaption
 		));
 		this.previewWidget.setWingSettingsSupplier(this::supplyPreviewWingSettings);
+		this.previewWidget.setCompanionSettingsSupplier(this::supplyPreviewCompanionSettings);
 		if (this.activeTab == CustomizationTab.CAPES || this.activeTab == CustomizationTab.WINGS) {
 			this.previewWidget.resetRotation(true);
 		}
@@ -189,8 +219,9 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				.bounds(this.leftPanelX + 6, this.leftPanelY + this.leftPanelHeight - 24, this.leftPanelWidth - 12, 18)
 				.build());
 
-		// Right Panel Tabs: Skins | Capes | Wings
-		int tabWidth = 76;
+		// Right Panel Tabs: Skins | Capes | Wings | Companions
+		int tabGap = 3;
+		int tabWidth = Math.min(72, (this.rightPanelWidth - tabGap * 3) / 4);
 		this.skinsTabButton = addRenderableWidget(Button.builder(
 						CustomizationTab.SKINS.title(),
 						btn -> switchTab(CustomizationTab.SKINS)
@@ -202,14 +233,21 @@ public final class SkinCustomizationGuiScreen extends Screen {
 						CustomizationTab.CAPES.title(),
 						btn -> switchTab(CustomizationTab.CAPES)
 				)
-				.bounds(this.rightPanelX + tabWidth + 4, contentTop, tabWidth, TAB_HEIGHT)
+				.bounds(this.rightPanelX + tabWidth + tabGap, contentTop, tabWidth, TAB_HEIGHT)
 				.build());
 
 		this.wingsTabButton = addRenderableWidget(Button.builder(
 						CustomizationTab.WINGS.title(),
 						btn -> switchTab(CustomizationTab.WINGS)
 				)
-				.bounds(this.rightPanelX + (tabWidth + 4) * 2, contentTop, tabWidth, TAB_HEIGHT)
+				.bounds(this.rightPanelX + (tabWidth + tabGap) * 2, contentTop, tabWidth, TAB_HEIGHT)
+				.build());
+
+		this.companionsTabButton = addRenderableWidget(Button.builder(
+						CustomizationTab.COMPANIONS.title(),
+						btn -> switchTab(CustomizationTab.COMPANIONS)
+				)
+				.bounds(this.rightPanelX + (tabWidth + tabGap) * 3, contentTop, this.rightPanelWidth - (tabWidth + tabGap) * 3, TAB_HEIGHT)
 				.build());
 
 		int innerX = this.rightPanelX + 6;
@@ -479,6 +517,92 @@ public final class SkinCustomizationGuiScreen extends Screen {
 				.bounds(innerX + halfW1 + gap, row2Y, halfW2, 20)
 				.build());
 
+		// =========================
+		// 4) COMPANIONS TAB WIDGETS
+		// =========================
+		this.companionGridWidget = addRenderableWidget(new CompanionShowcaseGridWidget(
+				innerX,
+				this.rightPanelY + 6,
+				innerWidth,
+				wingGridHeight,
+				this.font,
+				this::supplyPreviewSkin,
+				selected -> {
+					this.previewCompanionEntry = selected;
+					if (selected != null) {
+						this.previewHideCompanion = false;
+					}
+					updateControlStates();
+				},
+				this::equipSelectedCompanion
+		));
+		String preferredCompId = this.previewCompanionEntry != null
+				? this.previewCompanionEntry.id()
+				: cfg.getSelectedCompanionId();
+		this.companionGridWidget.setEntries(companionManager.getAllCompanions(), preferredCompId);
+		this.previewCompanionEntry = this.companionGridWidget.getSelectedEntry();
+
+		this.companionColorStripWidget = addRenderableWidget(new WingColorStripWidget(
+				innerX,
+				customizerTop,
+				innerWidth,
+				16,
+				this.font,
+				() -> ConfigManager.getInstance().getConfig().getCompanionColorRgb(),
+				() -> ConfigManager.getInstance().getConfig().isCompanionChroma(),
+				rgb -> ConfigManager.getInstance().getConfig().setCompanionColorRgb(rgb),
+				ch -> ConfigManager.getInstance().getConfig().setCompanionChroma(ch),
+				this::updateControlStates
+		));
+
+		this.companionScaleSlider = addRenderableWidget(new WingSliderWidget(
+				innerX,
+				sliderY,
+				halfW1,
+				18,
+				CompanionRenderSettings.MIN_SCALE,
+				CompanionRenderSettings.MAX_SCALE,
+				cfg.getCompanionScale(),
+				val -> Component.translatable("gui.cgrknshdskins.companions.slider.scale", Math.round(val * 100.0F)),
+				val -> ConfigManager.getInstance().getConfig().setCompanionScale((float) val)
+		));
+
+		this.companionAnchorButton = addRenderableWidget(Button.builder(
+						getCompanionAnchorLabel(),
+						btn -> cycleCompanionAnchor()
+				)
+				.bounds(innerX + halfW1 + gap, sliderY, halfW2, 18)
+				.build());
+
+		this.uploadCompanionButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.companions.button.upload"),
+						btn -> triggerCompanionUploadDialog()
+				)
+				.bounds(innerX, row1Y, thirdW1, 20)
+				.tooltip(Tooltip.create(Component.translatable("gui.cgrknshdskins.companions.button.upload.tooltip")))
+				.build());
+
+		this.equipCompanionButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.companions.button.equip"),
+						btn -> equipSelectedCompanion(this.companionGridWidget.getSelectedEntry())
+				)
+				.bounds(innerX + thirdW1 + gap, row1Y, thirdW2, 20)
+				.build());
+
+		this.unequipCompanionButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.companions.button.unequip"),
+						btn -> unequipCurrentCompanion()
+				)
+				.bounds(innerX + thirdW1 + thirdW2 + gap * 2, row1Y, thirdW3, 20)
+				.build());
+
+		this.deleteCompanionButton = addRenderableWidget(Button.builder(
+						Component.translatable("gui.cgrknshdskins.wings.button.delete_custom"),
+						btn -> deleteSelectedCustomCompanion()
+				)
+				.bounds(innerX, row2Y, innerWidth, 20)
+				.build());
+
 		// Bottom Bar: Done button
 		int doneWidth = 96;
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, btn -> onClose())
@@ -536,6 +660,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		boolean onSkinsTab = (this.activeTab == CustomizationTab.SKINS);
 		boolean onCapesTab = (this.activeTab == CustomizationTab.CAPES);
 		boolean onWingsTab = (this.activeTab == CustomizationTab.WINGS);
+		boolean onCompanionsTab = (this.activeTab == CustomizationTab.COMPANIONS);
 		ModConfig cfg = ConfigManager.getInstance().getConfig();
 
 		if (this.skinsTabButton != null) {
@@ -546,6 +671,9 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		}
 		if (this.wingsTabButton != null) {
 			this.wingsTabButton.active = !onWingsTab;
+		}
+		if (this.companionsTabButton != null) {
+			this.companionsTabButton.active = !onCompanionsTab;
 		}
 
 		// Skins tab visibility & state
@@ -663,6 +791,43 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		if (this.deleteWingButton != null) {
 			this.deleteWingButton.visible = onWingsTab;
 			this.deleteWingButton.active = onWingsTab && selectedWing != null && selectedWing.isCustom();
+		}
+
+		// Companions tab visibility & state
+		if (this.companionGridWidget != null) {
+			this.companionGridWidget.visible = onCompanionsTab;
+			this.companionGridWidget.active = onCompanionsTab;
+		}
+		if (this.companionColorStripWidget != null) {
+			this.companionColorStripWidget.visible = onCompanionsTab;
+			this.companionColorStripWidget.active = onCompanionsTab;
+		}
+		if (this.companionScaleSlider != null) {
+			this.companionScaleSlider.visible = onCompanionsTab;
+			this.companionScaleSlider.active = onCompanionsTab;
+		}
+		if (this.companionAnchorButton != null) {
+			this.companionAnchorButton.visible = onCompanionsTab;
+			this.companionAnchorButton.active = onCompanionsTab;
+			this.companionAnchorButton.setMessage(getCompanionAnchorLabel());
+		}
+		if (this.uploadCompanionButton != null) {
+			this.uploadCompanionButton.visible = onCompanionsTab;
+			this.uploadCompanionButton.active = onCompanionsTab;
+		}
+		CompanionEntry selectedComp = this.companionGridWidget != null ? this.companionGridWidget.getSelectedEntry() : null;
+		boolean compAlreadyEquipped = selectedComp != null && selectedComp.id().equals(cfg.getSelectedCompanionId());
+		if (this.equipCompanionButton != null) {
+			this.equipCompanionButton.visible = onCompanionsTab;
+			this.equipCompanionButton.active = onCompanionsTab && selectedComp != null && !compAlreadyEquipped;
+		}
+		if (this.unequipCompanionButton != null) {
+			this.unequipCompanionButton.visible = onCompanionsTab;
+			this.unequipCompanionButton.active = onCompanionsTab && !cfg.getSelectedCompanionId().isEmpty();
+		}
+		if (this.deleteCompanionButton != null) {
+			this.deleteCompanionButton.visible = onCompanionsTab;
+			this.deleteCompanionButton.active = onCompanionsTab && selectedComp != null && selectedComp.isCustom();
 		}
 	}
 
@@ -890,6 +1055,31 @@ public final class SkinCustomizationGuiScreen extends Screen {
 			return;
 		}
 
+		if (this.activeTab == CustomizationTab.COMPANIONS) {
+			int uploaded = 0;
+			String lastId = null;
+			String lastErr = null;
+			for (Path path : paths) {
+				CompanionManager.UploadResult res = CompanionManager.getInstance().importCustomCompanion(path);
+				if (res.success() && res.entry() != null) {
+					uploaded++;
+					lastId = res.entry().id();
+				} else if (!res.cancelled()) {
+					lastErr = res.message();
+				}
+			}
+			if (uploaded > 0) {
+				this.companionGridWidget.setEntries(CompanionManager.getInstance().getAllCompanions(), lastId);
+				this.previewCompanionEntry = this.companionGridWidget.getSelectedEntry();
+				this.previewHideCompanion = false;
+				setStatus(Component.translatable("gui.cgrknshdskins.status.dropped", uploaded).getString(), VanillaUiDrawHelper.TEXT_GREEN);
+			} else if (lastErr != null) {
+				setStatus(lastErr, VanillaUiDrawHelper.TEXT_RED);
+			}
+			updateControlStates();
+			return;
+		}
+
 		if (this.activeTab == CustomizationTab.WINGS) {
 			int uploaded = 0;
 			String lastWingId = null;
@@ -999,6 +1189,93 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		);
 	}
 
+	private CompanionRenderSettings supplyPreviewCompanionSettings() {
+		ModConfig cfg = ConfigManager.getInstance().getConfig();
+		String compId;
+		if (this.activeTab == CustomizationTab.COMPANIONS) {
+			compId = (this.previewHideCompanion || this.previewCompanionEntry == null) ? "" : this.previewCompanionEntry.id();
+		} else {
+			compId = cfg.getSelectedCompanionId();
+		}
+		if (compId == null || compId.isEmpty()) {
+			return CompanionRenderSettings.NONE;
+		}
+		return new CompanionRenderSettings(
+				compId,
+				cfg.getCompanionColorRgb(),
+				cfg.isCompanionChroma(),
+				cfg.getCompanionScale(),
+				cfg.getCompanionAnchorSide()
+		);
+	}
+
+	private Component getCompanionAnchorLabel() {
+		CompanionAnchorSide side = ConfigManager.getInstance().getConfig().getCompanionAnchorSide();
+		return Component.translatable("gui.cgrknshdskins.companions.anchor.button", Component.translatable(side.translationKey()));
+	}
+
+	private void cycleCompanionAnchor() {
+		ModConfig cfg = ConfigManager.getInstance().getConfig();
+		cfg.setCompanionAnchorSide(cfg.getCompanionAnchorSide().next());
+		ConfigManager.getInstance().save();
+		CloudflareSyncManager.getInstance().notifyLocalCosmeticsChanged();
+		updateControlStates();
+	}
+
+	private void triggerCompanionUploadDialog() {
+		setStatus(Component.translatable("gui.cgrknshdskins.status.opening_dialog").getString(), VanillaUiDrawHelper.TEXT_GRAY);
+		updateControlStates();
+		CompanionManager.getInstance().selectAndImportCompanionAsync(result -> {
+			if (result.cancelled()) {
+				setStatus("", VanillaUiDrawHelper.TEXT_GRAY);
+			} else if (result.success() && result.entry() != null) {
+				this.companionGridWidget.setEntries(CompanionManager.getInstance().getAllCompanions(), result.entry().id());
+				this.previewCompanionEntry = this.companionGridWidget.getSelectedEntry();
+				this.previewHideCompanion = false;
+				setStatus(
+						Component.translatable("gui.cgrknshdskins.companions.status.equipped", result.entry().effectiveName()).getString(),
+						VanillaUiDrawHelper.TEXT_GREEN
+				);
+			} else {
+				setStatus(result.message(), VanillaUiDrawHelper.TEXT_RED);
+			}
+			updateControlStates();
+		});
+	}
+
+	private void equipSelectedCompanion(CompanionEntry entry) {
+		if (entry == null) {
+			return;
+		}
+		CompanionManager.getInstance().selectCompanion(entry.id());
+		this.previewHideCompanion = false;
+		setStatus(
+				Component.translatable("gui.cgrknshdskins.companions.status.equipped", entry.effectiveName()).getString(),
+				VanillaUiDrawHelper.TEXT_GREEN
+		);
+		updateControlStates();
+	}
+
+	private void unequipCurrentCompanion() {
+		CompanionManager.getInstance().clearSelectedCompanion();
+		this.previewHideCompanion = true;
+		setStatus(Component.translatable("gui.cgrknshdskins.companions.status.unequipped").getString(), VanillaUiDrawHelper.TEXT_YELLOW);
+		updateControlStates();
+	}
+
+	private void deleteSelectedCustomCompanion() {
+		CompanionEntry selected = this.companionGridWidget != null ? this.companionGridWidget.getSelectedEntry() : null;
+		if (selected == null || !selected.isCustom()) {
+			return;
+		}
+		if (CompanionManager.getInstance().deleteCustomCompanion(selected.id())) {
+			this.companionGridWidget.setEntries(CompanionManager.getInstance().getAllCompanions(), ConfigManager.getInstance().getConfig().getSelectedCompanionId());
+			this.previewCompanionEntry = this.companionGridWidget.getSelectedEntry();
+			setStatus(Component.translatable("gui.cgrknshdskins.status.deleted", selected.effectiveName()).getString(), VanillaUiDrawHelper.TEXT_YELLOW);
+		}
+		updateControlStates();
+	}
+
 	private void triggerWingUploadDialog() {
 		setStatus(Component.translatable("gui.cgrknshdskins.status.opening_dialog").getString(), VanillaUiDrawHelper.TEXT_GRAY);
 		updateControlStates();
@@ -1068,6 +1345,12 @@ public final class SkinCustomizationGuiScreen extends Screen {
 	}
 
 	private String buildPreviewCaption() {
+		if (this.activeTab == CustomizationTab.COMPANIONS) {
+			if (this.previewCompanionEntry != null && !this.previewHideCompanion) {
+				return this.previewCompanionEntry.effectiveName() + " • 3D";
+			}
+			return Component.translatable("gui.cgrknshdskins.companions.no_companion").getString();
+		}
 		if (this.activeTab == CustomizationTab.WINGS) {
 			if (this.previewWingEntry != null && !this.previewHideWing) {
 				return this.previewWingEntry.displayName() + " • 3D";
@@ -1124,6 +1407,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		String previewTitleKey = switch (this.activeTab) {
 			case CAPES -> "gui.cgrknshdskins.preview.header_cape";
 			case WINGS -> "gui.cgrknshdskins.preview.header_wings";
+			case COMPANIONS -> "gui.cgrknshdskins.preview.header_companions";
 			default -> "gui.cgrknshdskins.preview.header";
 		};
 		Component previewTitle = Component.translatable(previewTitleKey);
@@ -1140,6 +1424,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 		String defaultHintKey = switch (this.activeTab) {
 			case CAPES -> "gui.cgrknshdskins.capes.footer.hint";
 			case WINGS -> "gui.cgrknshdskins.wings.footer.hint";
+			case COMPANIONS -> "gui.cgrknshdskins.companions.footer.hint";
 			default -> "gui.cgrknshdskins.footer.hint";
 		};
 		String footerInfo = !this.statusMessage.isEmpty()
@@ -1157,6 +1442,7 @@ public final class SkinCustomizationGuiScreen extends Screen {
 			case SKINS -> this.skinsTabButton;
 			case CAPES -> this.capesTabButton;
 			case WINGS -> this.wingsTabButton;
+			case COMPANIONS -> this.companionsTabButton;
 		};
 		if (currentTabBtn != null) {
 			graphics.fill(currentTabBtn.getX() + 1, currentTabBtn.getBottom(), currentTabBtn.getRight() - 1, this.rightPanelY + 2, 0xFFE0E0E0);

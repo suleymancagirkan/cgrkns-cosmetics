@@ -3,7 +3,8 @@ package dev.suleyman.cgrknshdskins.cosmetic;
 public enum CosmeticType {
 	CAPE("cape"),
 	ELYTRA("elytra"),
-	ACCESSORY("accessory");
+	ACCESSORY("accessory"),
+	COMPANION("companion");
 
 	private final String serializedId;
 

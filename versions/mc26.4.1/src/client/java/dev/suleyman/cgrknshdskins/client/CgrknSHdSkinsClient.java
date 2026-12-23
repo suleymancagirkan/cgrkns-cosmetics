@@ -3,6 +3,7 @@ package dev.suleyman.cgrknshdskins.client;
 import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
 import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.client.keybind.ModKeybindings;
+import dev.suleyman.cgrknshdskins.companion.CompanionManager;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
 import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
@@ -16,6 +17,7 @@ public final class CgrknSHdSkinsClient implements ClientModInitializer {
 		HdSkinManager.getInstance().initialize();
 		CapeManager.getInstance().initialize();
 		WingManager.getInstance().initialize();
+		CompanionManager.getInstance().initialize();
 		CloudflareSyncManager.getInstance().initialize();
 		ModKeybindings.register();
 

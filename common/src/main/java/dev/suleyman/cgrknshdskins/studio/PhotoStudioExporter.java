@@ -1,6 +1,9 @@
 package dev.suleyman.cgrknshdskins.studio;
 
 import dev.suleyman.cgrknshdskins.CosmeticsCore;
+import dev.suleyman.cgrknshdskins.companion.CommonCompanionMeshEngine;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
+import dev.suleyman.cgrknshdskins.companion.CompanionStyle;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.wing.CommonWingMeshEngine;
 import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
@@ -121,11 +124,51 @@ public final class PhotoStudioExporter {
 			BufferedImage wingTextureImage,
 			String wingSpriteCacheKey,
 			String wingPresetClasspathRelPath,
+			CompanionRenderSettings companionSettings,
+			BufferedImage customCompanionSkinImage,
 			StudioPose pose,
 			StudioBackdrop backdrop,
 			float cameraYawDeg,
 			float cameraPitchDeg
 	) {
+		public StudioSceneInput(
+				String playerName,
+				BufferedImage skinImage,
+				boolean slimModel,
+				BufferedImage capeImage,
+				WingRenderSettings wingSettings,
+				WingStyle wingStyle,
+				BufferedImage wingTextureImage,
+				String wingSpriteCacheKey,
+				String wingPresetClasspathRelPath,
+				StudioPose pose,
+				StudioBackdrop backdrop,
+				float cameraYawDeg,
+				float cameraPitchDeg
+		) {
+			this(
+					playerName, skinImage, slimModel, capeImage,
+					wingSettings, wingStyle, wingTextureImage, wingSpriteCacheKey, wingPresetClasspathRelPath,
+					ConfigManager.getInstance().getConfig().buildLocalCompanionSettings(),
+					loadLocalCustomCompanionImageIfAny(ConfigManager.getInstance().getConfig().getSelectedCompanionId()),
+					pose, backdrop, cameraYawDeg, cameraPitchDeg
+			);
+		}
+	}
+
+	private static BufferedImage loadLocalCustomCompanionImageIfAny(String companionId) {
+		if (companionId == null || !companionId.startsWith("custom:")) {
+			return null;
+		}
+		String fn = companionId.substring("custom:".length()).trim();
+		Path p = ConfigManager.getInstance().getCompanionsCustomDirectory().resolve(fn);
+		if (Files.isRegularFile(p)) {
+			try {
+				return ImageIO.read(p.toFile());
+			} catch (Exception ignored) {
+			}
+		}
+		return null;
 	}
 
 	private record StudioTriangle(
@@ -581,6 +624,60 @@ public final class PhotoStudioExporter {
 						);
 					}
 			);
+		}
+
+		// 7) Optional Floating Animated 3D Mini-Figurine Companion
+		CompanionRenderSettings comp = input.companionSettings();
+		if (comp != null && !comp.isEmpty()) {
+			Matrix4f compBodyBlockMat = new Matrix4f(rootWorld).scale(16.0F);
+			Matrix3f compNormMat = new Matrix3f();
+			compBodyBlockMat.normal(compNormMat);
+
+			CompanionStyle compStyle = CommonCompanionMeshEngine.resolveStyle(comp.companionId());
+			if (compStyle == CompanionStyle.MINI_PLAYER) {
+				BufferedImage dollSkin = comp.usesCustomSkinTexture() && input.customCompanionSkinImage() != null
+						? input.customCompanionSkinImage()
+						: skin;
+				boolean dollSlim = comp.usesPlayerOwnSkin() && slim;
+				CommonCompanionMeshEngine.emitMiniPlayerSkinQuadsInBodySpace(
+						comp, dollSlim, false, walkSpeed, 1.2F, glideTicks, headYaw, headPitch, 2.0D,
+						(x0, y0, z0, u0, v0, x1, y1, z1, u1, v1, x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, nx, ny, nz, argb) -> {
+							Vector4f p0 = new Vector4f(x0, y0, z0, 1.0F).mul(compBodyBlockMat);
+							Vector4f p1 = new Vector4f(x1, y1, z1, 1.0F).mul(compBodyBlockMat);
+							Vector4f p2 = new Vector4f(x2, y2, z2, 1.0F).mul(compBodyBlockMat);
+							Vector4f p3 = new Vector4f(x3, y3, z3, 1.0F).mul(compBodyBlockMat);
+							Vector3f wn = new Vector3f(nx, ny, nz).mul(compNormMat).normalize();
+							addQuadAsTriangles(
+									out, dollSkin, argb, true, wn.x, wn.y, wn.z,
+									p0.x, p0.y, p0.z, u0, v0,
+									p1.x, p1.y, p1.z, u1, v1,
+									p2.x, p2.y, p2.z, u2, v2,
+									p3.x, p3.y, p3.z, u3, v3
+							);
+						}
+				);
+			}
+
+			BufferedImage creaturesTex = CommonCompanionMeshEngine.loadCreaturesAtlasImage();
+			if (creaturesTex != null) {
+				CommonCompanionMeshEngine.emitCreatureOrAccentQuadsInBodySpace(
+						comp, false, walkSpeed, 1.2F, glideTicks, headYaw, headPitch, 2.0D,
+						(x0, y0, z0, u0, v0, x1, y1, z1, u1, v1, x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, nx, ny, nz, argb) -> {
+							Vector4f p0 = new Vector4f(x0, y0, z0, 1.0F).mul(compBodyBlockMat);
+							Vector4f p1 = new Vector4f(x1, y1, z1, 1.0F).mul(compBodyBlockMat);
+							Vector4f p2 = new Vector4f(x2, y2, z2, 1.0F).mul(compBodyBlockMat);
+							Vector4f p3 = new Vector4f(x3, y3, z3, 1.0F).mul(compBodyBlockMat);
+							Vector3f wn = new Vector3f(nx, ny, nz).mul(compNormMat).normalize();
+							addQuadAsTriangles(
+									out, creaturesTex, argb, true, wn.x, wn.y, wn.z,
+									p0.x, p0.y, p0.z, u0, v0,
+									p1.x, p1.y, p1.z, u1, v1,
+									p2.x, p2.y, p2.z, u2, v2,
+									p3.x, p3.y, p3.z, u3, v3
+							);
+						}
+				);
+			}
 		}
 	}
 

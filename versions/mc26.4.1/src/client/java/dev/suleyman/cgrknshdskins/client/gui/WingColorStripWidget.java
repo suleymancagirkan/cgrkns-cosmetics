@@ -1,7 +1,6 @@
 package dev.suleyman.cgrknshdskins.client.gui;
 
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
-import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -12,29 +11,64 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+
 /**
- * Vanilla-beveled 10-swatch color & live RGB Chroma selector strip for 3D Cosmetic Wings.
+ * Vanilla-beveled 10-swatch color & live RGB Chroma selector strip shared by 3D Wings and Mini Companions.
  */
 public final class WingColorStripWidget extends AbstractWidget {
-	private static final int[] SWATCH_COLORS = {
-			0x38B8FF, // Ice Blue
-			0xFFFFFF, // Pure White / Original
-			0xFFC845, // Royal Gold
-			0xEE2B3B, // Crimson Flame
-			0xFF7E29, // Phoenix Orange
-			0x2EE6A8, // Emerald Mint
-			0xA84CFF, // Ender Purple
-			0xFF7EB6, // Sakura Pink
-			0x3C445C  // Obsidian Night
+	public static final int[] SWATCH_COLORS = {
+			0x38B8FF,
+			0xFFFFFF,
+			0xFFC845,
+			0xEE2B3B,
+			0xFF7E29,
+			0x2EE6A8,
+			0xA84CFF,
+			0xFF7EB6,
+			0x3C445C
 	};
-	private static final int TOTAL_SLOTS = SWATCH_COLORS.length + 1; // +1 for RGB Chroma slot
+	private static final int TOTAL_SLOTS = SWATCH_COLORS.length + 1;
 
 	private final Font font;
+	private final IntSupplier rgbGetter;
+	private final BooleanSupplier chromaGetter;
+	private final IntConsumer rgbSetter;
+	private final Consumer<Boolean> chromaSetter;
 	private final Runnable onColorChanged;
 
 	public WingColorStripWidget(int x, int y, int width, int height, Font font, Runnable onColorChanged) {
+		this(
+				x, y, width, height, font,
+				() -> ConfigManager.getInstance().getConfig().getWingColorRgb(),
+				() -> ConfigManager.getInstance().getConfig().isWingChroma(),
+				rgb -> ConfigManager.getInstance().getConfig().setWingColorRgb(rgb),
+				ch -> ConfigManager.getInstance().getConfig().setWingChroma(ch),
+				onColorChanged
+		);
+	}
+
+	public WingColorStripWidget(
+			int x,
+			int y,
+			int width,
+			int height,
+			Font font,
+			IntSupplier rgbGetter,
+			BooleanSupplier chromaGetter,
+			IntConsumer rgbSetter,
+			Consumer<Boolean> chromaSetter,
+			Runnable onColorChanged
+	) {
 		super(x, y, width, height, CommonComponents.EMPTY);
 		this.font = font;
+		this.rgbGetter = rgbGetter;
+		this.chromaGetter = chromaGetter;
+		this.rgbSetter = rgbSetter;
+		this.chromaSetter = chromaSetter;
 		this.onColorChanged = onColorChanged;
 	}
 
@@ -59,9 +93,8 @@ public final class WingColorStripWidget extends AbstractWidget {
 		int boxH = h - 2;
 		int boxY = y + 1;
 
-		ModConfig cfg = ConfigManager.getInstance().getConfig();
-		int activeRgb = cfg.getWingColorRgb();
-		boolean activeChroma = cfg.isWingChroma();
+		int activeRgb = this.rgbGetter.getAsInt();
+		boolean activeChroma = this.chromaGetter.getAsBoolean();
 		int mouseX = graphics.mouseX();
 		int mouseY = graphics.mouseY();
 
@@ -88,7 +121,6 @@ public final class WingColorStripWidget extends AbstractWidget {
 			} else {
 				int col = 0xFF000000 | SWATCH_COLORS[i];
 				graphics.fill(bx, boxY, bx + boxW, boxY + boxH, col);
-				// Subtle top inner highlight bevel
 				graphics.fill(bx, boxY, bx + boxW, boxY + 1, 0x44FFFFFF);
 			}
 
@@ -113,12 +145,11 @@ public final class WingColorStripWidget extends AbstractWidget {
 		for (int i = 0; i < TOTAL_SLOTS; i++) {
 			int bx = stripX + i * (boxW + gap);
 			if (event.x() >= bx - 1 && event.x() <= bx + boxW + 1 && event.y() >= boxY - 1 && event.y() <= boxY + boxH + 1) {
-				ModConfig cfg = ConfigManager.getInstance().getConfig();
 				if (i == SWATCH_COLORS.length) {
-					cfg.setWingChroma(true);
+					this.chromaSetter.accept(true);
 				} else {
-					cfg.setWingChroma(false);
-					cfg.setWingColorRgb(SWATCH_COLORS[i]);
+					this.chromaSetter.accept(false);
+					this.rgbSetter.accept(SWATCH_COLORS[i]);
 				}
 				ConfigManager.getInstance().save();
 				CloudflareSyncManager.getInstance().notifyLocalCosmeticsChanged();

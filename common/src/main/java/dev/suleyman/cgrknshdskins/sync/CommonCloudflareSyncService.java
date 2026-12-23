@@ -7,6 +7,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.suleyman.cgrknshdskins.CosmeticsCore;
 import dev.suleyman.cgrknshdskins.cape.OfficialCapeCatalog;
+import dev.suleyman.cgrknshdskins.companion.CompanionAnchorSide;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.core.PngImageUtils;
@@ -222,6 +224,44 @@ public final class CommonCloudflareSyncService {
 		return WingRenderSettings.NONE;
 	}
 
+	/**
+	 * Resolves a remote player's floating 3D Mini-Figurine Companion settings (triggering custom doll skin download if needed).
+	 */
+	public CompanionRenderSettings resolveRemoteCompanionSettings(UUID uuid, java.util.function.BiConsumer<String, byte[]> customTextureRegistrar) {
+		if (uuid == null || !ConfigManager.getInstance().getConfig().isMultiplayerSyncEnabled()) {
+			return CompanionRenderSettings.NONE;
+		}
+		SyncProfileManifest m = getRemoteManifest(uuid);
+		if (m == null || m.companionId == null || m.companionId.isBlank()) {
+			return CompanionRenderSettings.NONE;
+		}
+		String cid = m.companionId.trim();
+		CompanionAnchorSide side = CompanionAnchorSide.fromId(m.companionAnchor);
+		float sc = m.companionScale <= 0.0F ? CompanionRenderSettings.DEFAULT_SCALE : m.companionScale;
+		if (cid.startsWith("preset:")) {
+			return new CompanionRenderSettings(cid, m.companionColorRgb, m.companionChroma, sc, side);
+		}
+		if (cid.startsWith("remote:")) {
+			String sha = cid.substring("remote:".length()).trim().toLowerCase(Locale.ROOT);
+			if (sha.length() != 64) {
+				return CompanionRenderSettings.NONE;
+			}
+			Path target = ConfigManager.getInstance().getSyncCompanionsCacheDir().resolve(sha + ".png");
+			if (Files.isRegularFile(target)) {
+				if (customTextureRegistrar != null) {
+					try {
+						customTextureRegistrar.accept(sha, Files.readAllBytes(target));
+					} catch (IOException ignored) {
+						return CompanionRenderSettings.NONE;
+					}
+				}
+				return new CompanionRenderSettings(cid, m.companionColorRgb, m.companionChroma, sc, side);
+			}
+			downloadAssetAsync("companions", sha, target);
+		}
+		return CompanionRenderSettings.NONE;
+	}
+
 	public void pollOnlineUuidsAsync(UUID localPlayerUuid, Collection<UUID> onlineUuids) {
 		if (!isSyncActive() || onlineUuids == null || onlineUuids.isEmpty()) {
 			return;
@@ -284,6 +324,17 @@ public final class CommonCloudflareSyncService {
 	}
 
 	public void publishLocalProfileAsync(UUID localUuid, String localUsername, Path activeSkinFile, Path activeCustomCapeFile, Path activeCustomWingFile) {
+		publishLocalProfileAsync(localUuid, localUsername, activeSkinFile, activeCustomCapeFile, activeCustomWingFile, null);
+	}
+
+	public void publishLocalProfileAsync(
+			UUID localUuid,
+			String localUsername,
+			Path activeSkinFile,
+			Path activeCustomCapeFile,
+			Path activeCustomWingFile,
+			Path activeCustomCompanionFile
+	) {
 		if (!isSyncActive() || localUuid == null) {
 			return;
 		}
@@ -301,6 +352,11 @@ public final class CommonCloudflareSyncService {
 		final boolean wingChroma = cfg.isWingChroma();
 		final float wingScale = cfg.getWingScale();
 		final float wingTilt = cfg.getWingTilt();
+		final String selectedCompanionId = cfg.getSelectedCompanionId();
+		final int companionColor = cfg.getCompanionColorRgb();
+		final boolean companionChroma = cfg.isCompanionChroma();
+		final float companionScale = cfg.getCompanionScale();
+		final String companionAnchor = cfg.getCompanionAnchorSide().serializedId();
 
 		CompletableFuture.runAsync(() -> {
 			try {
@@ -334,6 +390,16 @@ public final class CommonCloudflareSyncService {
 					syncWingId = "remote:" + wh;
 				}
 
+				String syncCompanionId = "";
+				if (selectedCompanionId.startsWith("preset:")) {
+					syncCompanionId = selectedCompanionId;
+				} else if (selectedCompanionId.startsWith("custom:") && activeCustomCompanionFile != null && Files.isRegularFile(activeCustomCompanionFile)) {
+					byte[] bytes = Files.readAllBytes(activeCustomCompanionFile);
+					String ch = PngImageUtils.sha256Hex(bytes);
+					uploadAssetIfMissing(baseUrl, writeToken, "companions", ch, bytes);
+					syncCompanionId = "remote:" + ch;
+				}
+
 				SyncProfileManifest manifest = new SyncProfileManifest();
 				manifest.uuid = localUuid.toString();
 				manifest.username = localUsername == null ? "" : localUsername;
@@ -348,6 +414,11 @@ public final class CommonCloudflareSyncService {
 				manifest.wingChroma = wingChroma;
 				manifest.wingScale = wingScale;
 				manifest.wingTilt = wingTilt;
+				manifest.companionId = syncCompanionId;
+				manifest.companionColorRgb = companionColor;
+				manifest.companionChroma = companionChroma;
+				manifest.companionScale = companionScale;
+				manifest.companionAnchor = companionAnchor;
 				manifest.updatedAt = System.currentTimeMillis();
 
 				HttpRequest putReq = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/profiles/" + localUuid))
@@ -364,7 +435,7 @@ public final class CommonCloudflareSyncService {
 			} finally {
 				this.publishInFlight.set(false);
 				if (this.publishQueued.compareAndSet(true, false)) {
-					publishLocalProfileAsync(localUuid, localUsername, activeSkinFile, activeCustomCapeFile, activeCustomWingFile);
+					publishLocalProfileAsync(localUuid, localUsername, activeSkinFile, activeCustomCapeFile, activeCustomWingFile, activeCustomCompanionFile);
 				}
 			}
 		}, this.ioPool);
@@ -444,7 +515,7 @@ public final class CommonCloudflareSyncService {
 						.build();
 				HttpResponse<byte[]> resp = this.httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
 				if (resp.statusCode() == 200) {
-					boolean valid = "skins".equals(kind)
+					boolean valid = ("skins".equals(kind) || "companions".equals(kind))
 							? PngImageUtils.validateSkinPngBytes(resp.body()).valid()
 							: PngImageUtils.validateCapeOrWingPngBytes(resp.body()).valid();
 					if (valid) {

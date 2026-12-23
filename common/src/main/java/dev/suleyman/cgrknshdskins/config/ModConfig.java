@@ -1,9 +1,14 @@
 package dev.suleyman.cgrknshdskins.config;
 
 import dev.suleyman.cgrknshdskins.CosmeticsCore;
+import dev.suleyman.cgrknshdskins.companion.CompanionAnchorSide;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
+import dev.suleyman.cgrknshdskins.wardrobe.WardrobePreset;
 import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class ModConfig {
@@ -21,6 +26,12 @@ public final class ModConfig {
 	private boolean wingChroma = false;
 	private float wingScale = WingRenderSettings.DEFAULT_SCALE;
 	private float wingTilt = WingRenderSettings.DEFAULT_TILT;
+	private String selectedCompanionId = "";
+	private int companionColorRgb = CompanionRenderSettings.DEFAULT_COLOR_RGB;
+	private boolean companionChroma = false;
+	private float companionScale = CompanionRenderSettings.DEFAULT_SCALE;
+	private String companionAnchor = CompanionAnchorSide.RIGHT.serializedId();
+	private List<WardrobePreset> wardrobePresets = new ArrayList<>();
 	private Map<String, String> extraCosmetics = new LinkedHashMap<>();
 
 	public String getSelectedSkinFile() {
@@ -153,6 +164,74 @@ public final class ModConfig {
 		);
 	}
 
+	public String getSelectedCompanionId() {
+		return this.selectedCompanionId == null ? "" : this.selectedCompanionId.trim();
+	}
+
+	public void setSelectedCompanionId(String selectedCompanionId) {
+		this.selectedCompanionId = selectedCompanionId == null ? "" : selectedCompanionId.trim();
+	}
+
+	public int getCompanionColorRgb() {
+		return this.companionColorRgb & 0xFFFFFF;
+	}
+
+	public void setCompanionColorRgb(int companionColorRgb) {
+		this.companionColorRgb = companionColorRgb & 0xFFFFFF;
+	}
+
+	public boolean isCompanionChroma() {
+		return this.companionChroma;
+	}
+
+	public void setCompanionChroma(boolean companionChroma) {
+		this.companionChroma = companionChroma;
+	}
+
+	public float getCompanionScale() {
+		return Math.clamp(this.companionScale <= 0.0F ? 1.0F : this.companionScale, CompanionRenderSettings.MIN_SCALE, CompanionRenderSettings.MAX_SCALE);
+	}
+
+	public void setCompanionScale(float companionScale) {
+		this.companionScale = Math.clamp(companionScale, CompanionRenderSettings.MIN_SCALE, CompanionRenderSettings.MAX_SCALE);
+	}
+
+	public CompanionAnchorSide getCompanionAnchorSide() {
+		return CompanionAnchorSide.fromId(this.companionAnchor);
+	}
+
+	public void setCompanionAnchorSide(CompanionAnchorSide side) {
+		this.companionAnchor = (side == null ? CompanionAnchorSide.RIGHT : side).serializedId();
+	}
+
+	public CompanionRenderSettings buildLocalCompanionSettings() {
+		return new CompanionRenderSettings(
+				getSelectedCompanionId(),
+				getCompanionColorRgb(),
+				isCompanionChroma(),
+				getCompanionScale(),
+				getCompanionAnchorSide()
+		);
+	}
+
+	public List<WardrobePreset> getWardrobePresets() {
+		ensureFourWardrobeSlots();
+		return this.wardrobePresets;
+	}
+
+	private void ensureFourWardrobeSlots() {
+		if (this.wardrobePresets == null) {
+			this.wardrobePresets = new ArrayList<>();
+		}
+		while (this.wardrobePresets.size() < 4) {
+			int idx = this.wardrobePresets.size() + 1;
+			this.wardrobePresets.add(new WardrobePreset("Manken " + idx));
+		}
+		if (this.wardrobePresets.size() > 4) {
+			this.wardrobePresets = new ArrayList<>(this.wardrobePresets.subList(0, 4));
+		}
+	}
+
 	public Map<String, String> getExtraCosmetics() {
 		if (this.extraCosmetics == null) {
 			this.extraCosmetics = new LinkedHashMap<>();
@@ -183,6 +262,17 @@ public final class ModConfig {
 		} else {
 			this.wingTilt = Math.clamp(this.wingTilt, WingRenderSettings.MIN_TILT, WingRenderSettings.MAX_TILT);
 		}
+		if (this.selectedCompanionId == null) {
+			this.selectedCompanionId = "";
+		}
+		this.companionColorRgb = this.companionColorRgb & 0xFFFFFF;
+		if (Float.isNaN(this.companionScale) || this.companionScale <= 0.0F) {
+			this.companionScale = CompanionRenderSettings.DEFAULT_SCALE;
+		} else {
+			this.companionScale = Math.clamp(this.companionScale, CompanionRenderSettings.MIN_SCALE, CompanionRenderSettings.MAX_SCALE);
+		}
+		this.companionAnchor = CompanionAnchorSide.fromId(this.companionAnchor).serializedId();
+		ensureFourWardrobeSlots();
 		if (this.syncApiUrl == null) {
 			this.syncApiUrl = "";
 		}

@@ -33,8 +33,9 @@ public abstract class PlayerRendererMixin {
 		if (state.nameTag != null) {
 			state.nameTag = VersionCosmeticsBridge.decorateNameWithBadge(player.getUUID(), state.nameTag);
 		}
-		((PlayerRenderStateWingExt) state).cgrknshdskins$setWingSettings(
-				VersionCosmeticsBridge.getInstance().resolvePlayerWingSettings(player.getUUID())
-		);
+		PlayerRenderStateWingExt ext = (PlayerRenderStateWingExt) state;
+		VersionCosmeticsBridge bridge = VersionCosmeticsBridge.getInstance();
+		ext.cgrknshdskins$setWingSettings(bridge.resolvePlayerWingSettings(player.getUUID()));
+		ext.cgrknshdskins$setCompanionSettings(bridge.resolvePlayerCompanionSettings(player.getUUID()));
 	}
 }

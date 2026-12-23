@@ -4,7 +4,7 @@
 
 # Cgrkn's Cosmetics
 
-**Client-side HD Skins, Official & Custom HD Capes, Customizable 3D Wings, 3D Photo Studio, and Multiplayer Cosmetic Sync (`1.21` – `26.4.1`).**
+**Client-side HD Skins, Official & Custom HD Capes, Customizable 3D Wings, Floating 3D Mini Companions, Interactive 3D Wardrobe Room, 3D Photo Studio, and Multiplayer Cosmetic Sync (`1.21` – `26.4.1`).**
 
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.21_--_26.4.1-52A535?style=flat-square&logo=minecraft&logoColor=white)](https://fabricmc.net/)
 [![Fabric](https://img.shields.io/badge/Fabric-Client--Only-DBD0B4?style=flat-square)](https://fabricmc.net/)
@@ -24,6 +24,8 @@ Customize your character with HD skins up to `2048x2048`, 36 official capes, cus
 - **HD Skins (`64x64` → `2048x2048`):** Drag-and-drop or import `.png` HD skins and switch freely between Classic (Steve) and Slim (Alex) arm models.
 - **Official & Custom HD Capes:** Equip any of the 36 official Minecraft capes or upload custom HD capes (`2:1`, OptiFine, or square `.png`) with live 3D showcase preview.
 - **Customizable 3D Wings:** 5 sculpted & pixel-art 3D wing styles (*Feathered*, *Dragon*, *Valkyrie*, *Crystal Shard*, *Fairy Butterfly*) plus custom `.png` wing uploads. Customize **Color** (9 presets + animated RGB Chroma), **Scale** (`65%`–`155%`), and **Tilt / Dihedral Angle**, with smooth idle breathing, walk/sprint motion, and Elytra glide replacement.
+- **Floating Animated 3D Mini Companions:** Summon reactive 3D mini figurines hovering beside or orbiting your head—including **Mini-Me** (a flying chibi clone of your own active HD skin with waving & fluttering fairy wings/halo!), **Baby Dragon**, **Spirit Phoenix**, **Arcane Orb**, **Flying Axolotl**, or upload any custom Minecraft skin `.png` (`64x64`–`2048x2048`) as a custom floating mini doll!
+- **Interactive 3D Dressing & Wardrobe Room (`3B Dolap Odası`):** Step inside a lantern-lit 3D room featuring an animated double-door wooden wardrobe cabinet, a 3D cape stand, a 3D wing wall trophy mount, a floating companion pedestal, and **4 live 3D Armor-Stand Mannequins** wearing your saved outfit presets. Click directly on any 3D furniture in the room to glide the camera and customize, or share portable `CGRKN1:...` outfit style codes!
 - **3D Photo Studio & High-Res PNG Exporter:** Pose your character with all equipped HD cosmetics in 5 studio poses (*Heroic*, *Victory Wave*, *Action Walk*, *Sky Glide*, *Back Showcase*) and 4 backdrops (*Transparent PNG*, *Midnight Glow*, *Sunset Gold*, *Collector Card*), orbit the 3D camera, and export `2x2` SSAA posters up to `2048x2560` directly to `config/cgrknshdskins/studio/`.
 - **2D Chat Heads:** Renders a sharp 2D face + hat icon matching each sender's active HD skin at the start of every chat message.
 - **F5 Nametag & Blue Star Badge:** View your own nametag in third-person (`F5`) and spot fellow mod users via a crisp 4-pointed blue star pixel badge on nametags and in the `TAB` list.
@@ -71,6 +73,8 @@ config/cgrknshdskins/
 │   └── cache/         # Cached official capes
 ├── wings/
 │   └── custom/        # Uploaded custom wing textures (.png)
+├── companions/
+│   └── custom/        # Uploaded custom floating mini-character skins (.png)
 ├── studio/            # Exported high-res transparent & backdrop PNG posters
 └── sync_cache/        # Cached textures of other players
 ```
@@ -106,6 +110,8 @@ Requires **JDK 25** to run Gradle (compiles `:common` and `1.21.x` modules with 
 - [x] 5 customizable 3D animated wing styles (color, RGB chroma, size, tilt, custom PNG)
 - [x] Multi-version Fabric architecture (`1.21` through `26.4.1`)
 - [x] In-game 3D Photo Studio & transparent high-res PNG poster exporter
+- [x] Floating animated 3D Mini-Figurine Companions (Mini-Me HD clone, Baby Dragon, Spirit Phoenix, Arcane Orb, Flying Axolotl & custom doll PNGs)
+- [x] Interactive 3D Dressing & Wardrobe Room with 4 live 3D outfit mannequins & shareable `CGRKN1:...` style codes
 
 ## License
 

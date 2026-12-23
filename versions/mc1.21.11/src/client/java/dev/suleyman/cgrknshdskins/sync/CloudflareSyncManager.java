@@ -9,6 +9,9 @@ import dev.suleyman.cgrknshdskins.CgrknSHdSkins;
 import dev.suleyman.cgrknshdskins.cape.CapeEntry;
 import dev.suleyman.cgrknshdskins.cape.CapeManager;
 import dev.suleyman.cgrknshdskins.cape.CapeTextureProcessor;
+import dev.suleyman.cgrknshdskins.companion.CompanionAnchorSide;
+import dev.suleyman.cgrknshdskins.companion.CompanionManager;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.config.ModConfig;
 import dev.suleyman.cgrknshdskins.skin.HdSkinManager;
@@ -234,6 +237,43 @@ public final class CloudflareSyncManager {
 		return "";
 	}
 
+	public CompanionRenderSettings getRemoteCompanionSettings(UUID uuid) {
+		if (uuid == null || !ConfigManager.getInstance().getConfig().isMultiplayerSyncEnabled()) {
+			return CompanionRenderSettings.NONE;
+		}
+		RemotePlayerState state = this.remotePlayers.get(uuid);
+		SyncProfileManifest m = state != null ? state.manifest : null;
+		if (m == null || m.companionId == null || m.companionId.isBlank()) {
+			return CompanionRenderSettings.NONE;
+		}
+		String cid = m.companionId.trim();
+		CompanionAnchorSide side = CompanionAnchorSide.fromId(m.companionAnchor);
+		float sc = m.companionScale <= 0.0F ? CompanionRenderSettings.DEFAULT_SCALE : m.companionScale;
+		if (cid.startsWith("preset:")) {
+			return new CompanionRenderSettings(cid, m.companionColorRgb, m.companionChroma, sc, side);
+		}
+		if (cid.startsWith("remote:")) {
+			String sha = cid.substring("remote:".length()).trim().toLowerCase(java.util.Locale.ROOT);
+			if (sha.length() != 64) {
+				return CompanionRenderSettings.NONE;
+			}
+			Path cached = ConfigManager.getInstance().getSyncCompanionsCacheDir().resolve(sha + ".png");
+			if (Files.isRegularFile(cached)) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc != null && mc.isSameThread()) {
+					try {
+						CompanionManager.getInstance().registerRemoteCompanionTexture(sha, Files.readAllBytes(cached));
+						return new CompanionRenderSettings(cid, m.companionColorRgb, m.companionChroma, sc, side);
+					} catch (IOException ignored) {
+					}
+				}
+			} else {
+				downloadRemoteAssetAsync("companions", sha, cached);
+			}
+		}
+		return CompanionRenderSettings.NONE;
+	}
+
 	/**
 	 * Resolves a remote player's synced HD skin, Classic/Slim arm model, and official/custom HD cape.
 	 */
@@ -343,6 +383,19 @@ public final class CloudflareSyncManager {
 					}
 				}
 
+				String syncCompanionId = "";
+				String selectedCompId = cfg.getSelectedCompanionId();
+				if (selectedCompId.startsWith("preset:")) {
+					syncCompanionId = selectedCompId;
+				} else if (selectedCompId.startsWith("custom:")) {
+					byte[] compBytes = CompanionManager.getInstance().readSelectedCustomCompanionBytes();
+					if (compBytes != null && compBytes.length >= 24) {
+						String compHash = sha256Hex(compBytes);
+						uploadAssetIfMissing(baseUrl, writeToken, "companions", compHash, compBytes);
+						syncCompanionId = "remote:" + compHash;
+					}
+				}
+
 				SyncProfileManifest manifest = new SyncProfileManifest();
 				manifest.uuid = localUuid.toString();
 				manifest.username = localUsername == null ? "" : localUsername;
@@ -357,6 +410,11 @@ public final class CloudflareSyncManager {
 				manifest.wingChroma = cfg.isWingChroma();
 				manifest.wingScale = cfg.getWingScale();
 				manifest.wingTilt = cfg.getWingTilt();
+				manifest.companionId = syncCompanionId;
+				manifest.companionColorRgb = cfg.getCompanionColorRgb();
+				manifest.companionChroma = cfg.isCompanionChroma();
+				manifest.companionScale = cfg.getCompanionScale();
+				manifest.companionAnchor = cfg.getCompanionAnchorSide().serializedId();
 				manifest.updatedAt = System.currentTimeMillis();
 
 				HttpRequest putProfile = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/profiles/" + localUuid))

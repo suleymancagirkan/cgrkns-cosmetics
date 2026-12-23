@@ -3,6 +3,7 @@ package dev.suleyman.cgrknshdskins.mixin;
 import dev.suleyman.cgrknshdskins.client.nametag.NametagBadgeHelper;
 import dev.suleyman.cgrknshdskins.client.render.AvatarRenderStateWingExt;
 import dev.suleyman.cgrknshdskins.client.render.CosmeticWingsLayer;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
 import dev.suleyman.cgrknshdskins.config.ConfigManager;
 import dev.suleyman.cgrknshdskins.sync.CloudflareSyncManager;
 import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
@@ -58,7 +59,11 @@ public abstract class AvatarRendererMixin {
 			WingRenderSettings wingSettings = (mc != null && mc.isLocalPlayer(player.getUUID()))
 					? ConfigManager.getInstance().getConfig().buildLocalWingSettings()
 					: CloudflareSyncManager.getInstance().getRemoteWingSettings(player.getUUID());
+			CompanionRenderSettings companionSettings = (mc != null && mc.isLocalPlayer(player.getUUID()))
+					? ConfigManager.getInstance().getConfig().buildLocalCompanionSettings()
+					: CloudflareSyncManager.getInstance().getRemoteCompanionSettings(player.getUUID());
 			((AvatarRenderStateWingExt) state).cgrknshdskins$setWingSettings(wingSettings);
+			((AvatarRenderStateWingExt) state).cgrknshdskins$setCompanionSettings(companionSettings);
 		}
 	}
 }

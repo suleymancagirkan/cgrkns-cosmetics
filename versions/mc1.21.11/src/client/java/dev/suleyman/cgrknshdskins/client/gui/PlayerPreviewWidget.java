@@ -1,6 +1,7 @@
 package dev.suleyman.cgrknshdskins.client.gui;
 
 import dev.suleyman.cgrknshdskins.client.render.AvatarRenderStateWingExt;
+import dev.suleyman.cgrknshdskins.companion.CompanionRenderSettings;
 import dev.suleyman.cgrknshdskins.wing.WingRenderSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
@@ -43,6 +44,7 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 	private final Supplier<PlayerSkin> skinSupplier;
 	private final Supplier<String> captionSupplier;
 	private Supplier<WingRenderSettings> wingSettingsSupplier = () -> WingRenderSettings.NONE;
+	private Supplier<CompanionRenderSettings> companionSettingsSupplier = () -> CompanionRenderSettings.NONE;
 
 	private final long startNanos = Util.getNanos();
 
@@ -86,6 +88,10 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 
 	public void setWingSettingsSupplier(Supplier<WingRenderSettings> wingSettingsSupplier) {
 		this.wingSettingsSupplier = wingSettingsSupplier != null ? wingSettingsSupplier : () -> WingRenderSettings.NONE;
+	}
+
+	public void setCompanionSettingsSupplier(Supplier<CompanionRenderSettings> companionSettingsSupplier) {
+		this.companionSettingsSupplier = companionSettingsSupplier != null ? companionSettingsSupplier : () -> CompanionRenderSettings.NONE;
 	}
 
 	@Override
@@ -212,7 +218,11 @@ public final class PlayerPreviewWidget extends AbstractWidget {
 		WingRenderSettings previewWing = this.wingSettingsSupplier != null
 				? this.wingSettingsSupplier.get()
 				: WingRenderSettings.NONE;
+		CompanionRenderSettings previewComp = this.companionSettingsSupplier != null
+				? this.companionSettingsSupplier.get()
+				: CompanionRenderSettings.NONE;
 		((AvatarRenderStateWingExt) state).cgrknshdskins$setWingSettings(previewWing);
+		((AvatarRenderStateWingExt) state).cgrknshdskins$setCompanionSettings(previewComp);
 		if (this.elytraPreviewMode && previewWing != null && !previewWing.isEmpty()) {
 			state.fallFlyingTimeInTicks = 12.0f;
 		}
